@@ -67,6 +67,8 @@
 
 ---
 
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/manojrajm/kaasupilot?utm_source=readme&utm_medium=badge)
+
 ## Table of contents
 
 1. [Overview](#overview)
