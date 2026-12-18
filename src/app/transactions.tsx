@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -9,10 +9,11 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { Plus, Search, X } from 'lucide-react-native';
 
 import { useTransactions } from '@/hooks/useTransactions';
 import { useAccounts } from '@/hooks/useAccounts';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { AddTransactionModal } from '@/components/transaction/AddTransactionModal';
 import { TransactionDetailModal } from '@/components/transaction/TransactionDetailModal';
 import {
@@ -28,33 +29,31 @@ import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { Transaction } from '@/domain/types';
 
 export default function TransactionsScreen() {
-  const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
+  const { palette } = useAppTheme();
   const { byId: accountsById } = useAccounts();
   const { expenseCategories, incomeCategories, allCategories } = useCategories();
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null);
 
-  // Date Filter & Donut mode state
   const [dateFilter, setDateFilter] = useState<DateFilterRange>(() =>
     computeFilterRange('this_month')
   );
   const [donutMode, setDonutMode] = useState<'debit' | 'credit'>('debit');
 
-  // Tesla Cockpit Entrance Transition
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(14)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(12));
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
     ]).start();
@@ -71,7 +70,6 @@ export default function TransactionsScreen() {
     deleteTransaction,
   } = useTransactions();
 
-  // Initialize date range filter on mount
   useEffect(() => {
     const initial = computeFilterRange('this_month');
     setDateRange(initial.startDate, initial.endDate);
@@ -82,7 +80,6 @@ export default function TransactionsScreen() {
     setDateRange(newRange.startDate, newRange.endDate);
   };
 
-  // Group transactions by calendar date (YYYY-MM-DD) sorted chronologically descending
   const groupedTransactionList = useMemo(() => {
     const map = new Map<
       string,
@@ -101,18 +98,16 @@ export default function TransactionsScreen() {
       const dayStart = new Date(txDate.getFullYear(), txDate.getMonth(), txDate.getDate(), 0, 0, 0);
       const timestamp = dayStart.getTime();
 
-      let dateTitle = dayStart
-        .toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        })
-        .toUpperCase();
+      let dateTitle = dayStart.toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
 
       if (timestamp === today.getTime()) {
-        dateTitle = `TODAY • ${dayStart.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase()}`;
+        dateTitle = `Today, ${dayStart.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
       } else if (timestamp === yesterday.getTime()) {
-        dateTitle = `YESTERDAY • ${dayStart.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase()}`;
+        dateTitle = `Yesterday, ${dayStart.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
       }
 
       if (!map.has(dateKey)) {
@@ -129,7 +124,6 @@ export default function TransactionsScreen() {
     return Array.from(map.values()).sort((a, b) => b.dateTimestamp - a.dateTimestamp);
   }, [transactions]);
 
-  // Aggregate Period Totals (Income, Expenses, Net Cashflow) for the currently filtered view
   const periodTotals = useMemo(() => {
     let income = 0;
     let expense = 0;
@@ -148,7 +142,6 @@ export default function TransactionsScreen() {
     };
   }, [transactions]);
 
-  // Categories visible in filter chips according to current direction filter
   const visibleCategories = useMemo(() => {
     if (filters.direction === 'credit') return incomeCategories;
     if (filters.direction === 'debit') return expenseCategories;
@@ -160,7 +153,6 @@ export default function TransactionsScreen() {
     if (dir === 'debit' || dir === 'credit') {
       setDonutMode(dir);
     }
-    // If currently filtered by a category that is not in the new direction, reset it
     if (filters.categoryId) {
       const isValid =
         dir === 'credit'
@@ -172,12 +164,8 @@ export default function TransactionsScreen() {
     }
   };
 
-  const handleTransactionPress = (tx: Transaction) => {
-    setSelectedDetailTx(tx);
-  };
-
   return (
-    <View style={styles.screenContainer}>
+    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
       <AddTransactionModal
         visible={showAddModal}
         onClose={() => setShowAddModal(false)}
@@ -191,7 +179,6 @@ export default function TransactionsScreen() {
         }}
       />
 
-      {/* Tesla Cockpit Transaction Inspection & Deletion Sheet */}
       <TransactionDetailModal
         visible={selectedDetailTx !== null}
         transaction={selectedDetailTx}
@@ -208,7 +195,7 @@ export default function TransactionsScreen() {
           styles.scrollContent,
           {
             paddingTop: Math.max(safeAreaInsets.top, Spacing.three),
-            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.six + 48,
+            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.four,
           },
         ]}
         nestedScrollEnabled={true}
@@ -223,42 +210,57 @@ export default function TransactionsScreen() {
               transform: [{ translateY: slideAnim }],
             },
           ]}>
-          {/* Header Bar */}
+          {/* Header */}
           <View style={styles.headerBar}>
-            <View>
-              <Text style={styles.headerTitle}>TRANSACTIONS</Text>
-              <View style={styles.localVaultRow}>
-                <View style={styles.greenPulse} />
-                <Text style={styles.localVaultText}>ON-DEVICE LEDGER • 100% PRIVATE</Text>
-              </View>
+            <View style={{ gap: 2 }}>
+              <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
+                Activity
+              </Text>
+              <Text style={[styles.headerSub, { color: palette.textSecondary }]}>
+                {periodTotals.count} {periodTotals.count === 1 ? 'entry' : 'entries'} in {dateFilter.scopeLabel}
+              </Text>
             </View>
 
-            <Pressable onPress={() => setShowAddModal(true)} style={styles.quickAddHeaderBtn}>
-              <Text style={styles.quickAddHeaderText}>+ Add</Text>
+            <Pressable
+              onPress={() => setShowAddModal(true)}
+              style={({ pressed }) => [
+                styles.addBtn,
+                { backgroundColor: palette.brandPrimary },
+                pressed && styles.pressed,
+              ]}>
+              <Plus color="#FFFFFF" size={16} strokeWidth={2.4} />
+              <Text style={styles.addBtnText}>Add</Text>
             </Pressable>
           </View>
 
           {/* Search Input */}
-          <View style={styles.searchContainer}>
-            <Text style={styles.searchIcon}>🔍</Text>
+          <View
+            style={[
+              styles.searchContainer,
+              {
+                backgroundColor: palette.bgSurface,
+                borderColor: palette.borderHairline,
+              },
+            ]}>
+            <Search color={palette.textSecondary} size={17} strokeWidth={2} />
             <TextInput
               value={filters.searchQuery || ''}
               onChangeText={setSearchQuery}
-              placeholder="Search merchants, remarks..."
-              placeholderTextColor="#65738E"
-              style={styles.searchInput}
+              placeholder="Search merchants or notes..."
+              placeholderTextColor={palette.textMuted}
+              style={[styles.searchInput, { color: palette.textPrimary }]}
             />
             {filters.searchQuery ? (
               <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                <Text style={styles.clearSearchText}>✕</Text>
+                <X color={palette.textSecondary} size={16} strokeWidth={2} />
               </Pressable>
             ) : null}
           </View>
 
-          {/* 1. Date Scope Filter Bar (Presets & Month Stepper) */}
+          {/* Date Filter Bar */}
           <DateFilterBar currentFilter={dateFilter} onFilterChange={handleFilterRangeChange} />
 
-          {/* 2. Round Animated Donut Bar Graph (Matching User's Uploaded Design) */}
+          {/* Spending Distribution Donut */}
           <SpendingDonutCard
             transactions={transactions}
             selectedCategoryId={filters.categoryId}
@@ -273,32 +275,50 @@ export default function TransactionsScreen() {
             }}
           />
 
-          {/* 3. Period Telemetry Strip (Income, Spent, Net Cashflow) */}
-          <View style={styles.periodSummaryCard}>
+          {/* Period Totals Summary Strip */}
+          <View
+            style={[
+              styles.periodSummaryCard,
+              {
+                backgroundColor: palette.bgSurface,
+                borderColor: palette.borderHairline,
+              },
+            ]}>
             <View style={styles.summaryCol}>
-              <Text style={styles.summaryLabel}>PERIOD INCOME</Text>
-              <Text style={styles.summaryIncomeValue}>
+              <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
+                Money in
+              </Text>
+              <Text style={[styles.summaryValue, { color: palette.incomePositive }]}>
                 +{formatPaise(periodTotals.totalIncomePaise)}
               </Text>
             </View>
 
-            <View style={styles.summaryDivider} />
+            <View style={[styles.summaryDivider, { backgroundColor: palette.borderHairline }]} />
 
             <View style={styles.summaryCol}>
-              <Text style={styles.summaryLabel}>PERIOD SPENT</Text>
-              <Text style={styles.summarySpentValue}>
+              <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
+                Money out
+              </Text>
+              <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
                 -{formatPaise(periodTotals.totalExpensePaise)}
               </Text>
             </View>
 
-            <View style={styles.summaryDivider} />
+            <View style={[styles.summaryDivider, { backgroundColor: palette.borderHairline }]} />
 
             <View style={styles.summaryCol}>
-              <Text style={styles.summaryLabel}>NET CASHFLOW</Text>
+              <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
+                Net flow
+              </Text>
               <Text
                 style={[
-                  styles.summaryNetValue,
-                  periodTotals.netPaise >= 0 ? styles.summaryNetPositive : styles.summaryNetNegative,
+                  styles.summaryValue,
+                  {
+                    color:
+                      periodTotals.netPaise >= 0
+                        ? palette.brandPrimary
+                        : palette.alertCrimson,
+                  },
                 ]}>
                 {periodTotals.netPaise >= 0 ? '+' : '-'}
                 {formatPaise(Math.abs(periodTotals.netPaise))}
@@ -306,12 +326,12 @@ export default function TransactionsScreen() {
             </View>
           </View>
 
-          {/* 4. Direction Filter Pills */}
+          {/* Direction Filter Pills */}
           <View style={styles.filterPillsRow}>
             {(['all', 'debit', 'credit'] as const).map((dir) => {
               const isSelected = filters.direction === dir;
               const label =
-                dir === 'all' ? 'All (Both)' : dir === 'debit' ? '💸 Expenses' : '💰 Income';
+                dir === 'all' ? 'All' : dir === 'debit' ? 'Spent' : 'Received';
 
               return (
                 <Pressable
@@ -319,16 +339,16 @@ export default function TransactionsScreen() {
                   onPress={() => handleSelectDirection(dir)}
                   style={[
                     styles.filterPill,
-                    isSelected && styles.filterPillSelected,
-                    isSelected && dir === 'credit' && styles.filterPillSelectedCredit,
-                    isSelected && dir === 'debit' && styles.filterPillSelectedDebit,
+                    {
+                      backgroundColor: isSelected ? palette.brandSoft : palette.bgSurface,
+                      borderColor: isSelected ? palette.brandPrimary : palette.borderHairline,
+                    },
                   ]}>
                   <Text
                     style={[
                       styles.filterPillText,
+                      { color: isSelected ? palette.brandPrimary : palette.textSecondary },
                       isSelected && styles.filterPillTextSelected,
-                      isSelected && dir === 'credit' && styles.filterPillTextSelectedCredit,
-                      isSelected && dir === 'debit' && styles.filterPillTextSelectedDebit,
                     ]}>
                     {label}
                   </Text>
@@ -337,7 +357,7 @@ export default function TransactionsScreen() {
             })}
           </View>
 
-          {/* 5. Category Quick Filter Chips */}
+          {/* Category Quick Filter Chips */}
           <ScrollView
             horizontal
             nestedScrollEnabled={true}
@@ -347,14 +367,26 @@ export default function TransactionsScreen() {
               onPress={() => setCategoryFilter(undefined)}
               style={[
                 styles.categoryChip,
-                !filters.categoryId && styles.categoryChipSelected,
+                {
+                  backgroundColor: !filters.categoryId
+                    ? palette.brandSoft
+                    : palette.bgSurface,
+                  borderColor: !filters.categoryId
+                    ? palette.brandPrimary
+                    : palette.borderHairline,
+                },
               ]}>
               <Text
                 style={[
                   styles.categoryChipText,
+                  {
+                    color: !filters.categoryId
+                      ? palette.brandPrimary
+                      : palette.textSecondary,
+                  },
                   !filters.categoryId && styles.categoryChipTextSelected,
                 ]}>
-                All Categories ({visibleCategories.length})
+                All ({visibleCategories.length})
               </Text>
             </Pressable>
 
@@ -367,12 +399,18 @@ export default function TransactionsScreen() {
                   onPress={() => setCategoryFilter(isSelected ? undefined : cat.id)}
                   style={[
                     styles.categoryChip,
-                    isSelected && styles.categoryChipSelected,
+                    {
+                      backgroundColor: isSelected ? palette.brandSoft : palette.bgSurface,
+                      borderColor: isSelected ? palette.brandPrimary : palette.borderHairline,
+                    },
                   ]}>
                   <Text style={styles.categoryChipEmoji}>{cat.emoji}</Text>
                   <Text
                     style={[
                       styles.categoryChipText,
+                      {
+                        color: isSelected ? palette.brandPrimary : palette.textSecondary,
+                      },
                       isSelected && styles.categoryChipTextSelected,
                     ]}>
                     {cat.name}
@@ -382,18 +420,29 @@ export default function TransactionsScreen() {
             })}
           </ScrollView>
 
-          {/* 6. Date-Grouped Transaction List with Per-Day Totals */}
+          {/* Grouped Transactions */}
           {transactions.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyEmoji}>🔎</Text>
-              <Text style={styles.emptyTitle}>No Transactions Found</Text>
-              <Text style={styles.emptySubtitle}>
-                No entries match your search or date filter ({dateFilter.scopeLabel}).
+            <View
+              style={[
+                styles.emptyContainer,
+                {
+                  backgroundColor: palette.bgSurface,
+                  borderColor: palette.borderHairline,
+                },
+              ]}>
+              <View style={[styles.emptyIconWrap, { backgroundColor: palette.bgSubtle }]}>
+                <Search color={palette.textSecondary} size={22} strokeWidth={1.75} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
+                No transactions found
+              </Text>
+              <Text style={[styles.emptySubtitle, { color: palette.textSecondary }]}>
+                No entries match your search or selected dates ({dateFilter.scopeLabel}).
               </Text>
               <Pressable
                 onPress={() => setShowAddModal(true)}
-                style={styles.emptyAddBtn}>
-                <Text style={styles.emptyAddBtnText}>+ Add Transaction</Text>
+                style={[styles.emptyAddBtn, { backgroundColor: palette.brandPrimary }]}>
+                <Text style={styles.emptyAddBtnText}>Add transaction</Text>
               </Pressable>
             </View>
           ) : (
@@ -403,7 +452,7 @@ export default function TransactionsScreen() {
                 dateTitle={group.dateTitle}
                 transactions={group.items}
                 accountsById={accountsById}
-                onPressTransaction={handleTransactionPress}
+                onPressTransaction={(tx) => setSelectedDetailTx(tx)}
               />
             ))
           )}
@@ -416,134 +465,86 @@ export default function TransactionsScreen() {
 const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
-    backgroundColor: '#07090E',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
   },
   contentWrapper: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: Spacing.three,
+    gap: 14,
   },
   headerBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 4,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '700',
     letterSpacing: -0.5,
   },
-  localVaultRow: {
+  headerSub: {
+    fontSize: 13,
+  },
+  addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
   },
-  greenPulse: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#00E676',
+  addBtnText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
-  localVaultText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#65738E',
-    letterSpacing: 0.8,
-  },
-  quickAddHeaderBtn: {
-    backgroundColor: 'rgba(255, 184, 0, 0.15)',
-    borderWidth: 1,
-    borderColor: '#FFB800',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  quickAddHeaderText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#FFB800',
+  pressed: {
+    opacity: 0.78,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F131C',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
     paddingHorizontal: 12,
-    height: 42,
+    height: 44,
     gap: 8,
-  },
-  searchIcon: {
-    fontSize: 14,
   },
   searchInput: {
     flex: 1,
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-    padding: 0,
-  },
-  clearSearchText: {
-    color: '#65738E',
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 14,
+    paddingVertical: 6,
   },
   periodSummaryCard: {
     flexDirection: 'row',
-    backgroundColor: '#0C0E14',
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
   },
   summaryCol: {
     flex: 1,
     alignItems: 'center',
-    gap: 3,
+    gap: 2,
   },
   summaryDivider: {
     width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   summaryLabel: {
-    fontSize: 9,
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  summaryValue: {
+    fontSize: 14,
     fontWeight: '700',
-    color: '#65738E',
-    letterSpacing: 0.8,
-  },
-  summaryIncomeValue: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#00E676',
-  },
-  summarySpentValue: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#FF6B61',
-  },
-  summaryNetValue: {
-    fontSize: 13.5,
-    fontWeight: '800',
-  },
-  summaryNetPositive: {
-    color: '#00F0FF',
-  },
-  summaryNetNegative: {
-    color: '#FF6B61',
+    fontVariant: ['tabular-nums'],
   },
   filterPillsRow: {
     flexDirection: 'row',
@@ -551,104 +552,74 @@ const styles = StyleSheet.create({
   },
   filterPill: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0F131C',
-    borderRadius: 12,
     paddingVertical: 9,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  filterPillSelected: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderColor: '#FFFFFF',
-  },
-  filterPillSelectedDebit: {
-    backgroundColor: 'rgba(255, 59, 48, 0.15)',
-    borderColor: '#FF3B30',
-  },
-  filterPillSelectedCredit: {
-    backgroundColor: 'rgba(0, 230, 118, 0.15)',
-    borderColor: '#00E676',
+    alignItems: 'center',
   },
   filterPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#8E9BB0',
+    fontSize: 13,
+    fontWeight: '500',
   },
   filterPillTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  filterPillTextSelectedDebit: {
-    color: '#FF6B61',
-    fontWeight: '800',
-  },
-  filterPillTextSelectedCredit: {
-    color: '#00E676',
-    fontWeight: '800',
+    fontWeight: '600',
   },
   categoryFilterScroll: {
     gap: 8,
-    paddingVertical: 2,
+    paddingBottom: 2,
   },
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#0F131C',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  categoryChipSelected: {
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    borderColor: '#00F0FF',
   },
   categoryChipEmoji: {
     fontSize: 13,
   },
   categoryChipText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#8E9BB0',
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   categoryChipTextSelected: {
-    color: '#00F0FF',
-    fontWeight: '700',
+    fontWeight: '600',
   },
   emptyContainer: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 28,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
     gap: 8,
   },
-  emptyEmoji: {
-    fontSize: 36,
+  emptyIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontWeight: '600',
   },
   emptySubtitle: {
-    fontSize: 12.5,
-    color: '#8E9BB0',
+    fontSize: 13,
     textAlign: 'center',
-    maxWidth: 280,
+    lineHeight: 19,
   },
   emptyAddBtn: {
-    backgroundColor: '#FFB800',
+    marginTop: 6,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 14,
-    marginTop: 8,
+    borderRadius: 12,
   },
   emptyAddBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#07090E',
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
 });

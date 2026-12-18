@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -10,9 +10,10 @@ import {
 import Svg, { Circle, G } from 'react-native-svg';
 
 import { DEFAULT_CATEGORIES } from '@/data/seed/defaultCategories';
-import { useCategories } from '@/hooks/useCategories';
 import { formatCompactPaise, formatPaise } from '@/domain/money/format';
 import { Transaction } from '@/domain/types';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { useCategories } from '@/hooks/useCategories';
 
 interface SpendingDonutCardProps {
   transactions: Transaction[];
@@ -34,41 +35,39 @@ interface SegmentItem {
   strokeDasharray: string;
 }
 
-const PALETTE = [
-  '#00F0FF', // Cyan / Electric Blue (EMI / Primary)
-  '#00E676', // Emerald Green (Food / Groceries)
-  '#A855F7', // Vibrant Purple (Shopping)
-  '#FF6D00', // Cyber Orange (Bills)
-  '#78909C', // Slate Grey (Other)
-  '#FFD700', // Gold
-  '#FF3B30', // Red
+const CHART_PALETTE = [
+  '#0F766E', // Deep Teal
+  '#D97706', // Warm Amber
+  '#4F46E5', // Indigo
+  '#059669', // Emerald
+  '#6B7280', // Slate Grey
 ];
 
-const SVG_SIZE = 140;
-const STROKE_WIDTH = 20;
-const RADIUS = (SVG_SIZE - STROKE_WIDTH) / 2; // 60
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS; // ~376.99
+const SVG_SIZE = 134;
+const STROKE_WIDTH = 18;
+const RADIUS = (SVG_SIZE - STROKE_WIDTH) / 2;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export function SpendingDonutCard({
   transactions,
   selectedCategoryId,
   onSelectCategory,
-  periodLabel = 'THIS PERIOD',
+  periodLabel = 'This period',
   mode = 'debit',
   onToggleMode,
 }: SpendingDonutCardProps) {
+  const { palette } = useAppTheme();
   const { allCategories } = useCategories();
-  // Animation controllers for fluid donut entrance & sweep
-  const sweepAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.92)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
 
-  // Filter transactions by mode (default 'debit' for expense spending)
-  const targetTxns = useMemo(() => {
-    return transactions.filter((t) => t.direction === mode);
-  }, [transactions, mode]);
+  const [sweepAnim] = useState(() => new Animated.Value(0));
+  const [scaleAnim] = useState(() => new Animated.Value(0.95));
+  const [fadeAnim] = useState(() => new Animated.Value(0));
 
-  // Aggregate by category
+  const targetTxns = useMemo(
+    () => transactions.filter((t) => t.direction === mode),
+    [transactions, mode]
+  );
+
   const { totalPaise, segments } = useMemo(() => {
     const categoryTotals: Record<string, number> = {};
     let total = 0;
@@ -87,7 +86,6 @@ export function SpendingDonutCard({
       ...allCategories.map((c) => [c.id, c] as const),
     ]);
 
-    // Sort categories descending by spend amount
     const sorted = Object.entries(categoryTotals)
       .map(([catId, amount]) => ({
         catId,
@@ -96,7 +94,6 @@ export function SpendingDonutCard({
       }))
       .sort((a, b) => b.amount - a.amount);
 
-    // Take top 4, combine rest into "Other" (matching user's uploaded image with 5 rows)
     const top4 = sorted.slice(0, 4);
     const rest = sorted.slice(4);
 
@@ -114,10 +111,10 @@ export function SpendingDonutCard({
       itemsToRender.push({
         id: item.catId,
         name: cat?.name || 'General',
-        emoji: cat?.emoji || '🏷️',
+        emoji: cat?.emoji || '•',
         amountPaise: item.amount,
         percentage: item.percentage,
-        color: PALETTE[index % PALETTE.length],
+        color: CHART_PALETTE[index % CHART_PALETTE.length],
       });
     });
 
@@ -127,14 +124,13 @@ export function SpendingDonutCard({
       itemsToRender.push({
         id: 'cat_other_group',
         name: 'Other',
-        emoji: '📦',
+        emoji: '•',
         amountPaise: otherAmount,
         percentage: otherPercent,
-        color: PALETTE[4], // Slate grey
+        color: CHART_PALETTE[4],
       });
     }
 
-    // Calculate SVG circle dash offsets
     let currentOffset = 0;
     const computedSegments: SegmentItem[] = itemsToRender.map((item) => {
       const segmentLength = (item.percentage / 100) * CIRCUMFERENCE;
@@ -149,30 +145,29 @@ export function SpendingDonutCard({
     });
 
     return { totalPaise: total, segments: computedSegments };
-  }, [targetTxns]);
+  }, [targetTxns, allCategories]);
 
-  // Trigger fluid sweep animation whenever data or mode changes
   useEffect(() => {
     sweepAnim.setValue(0);
-    scaleAnim.setValue(0.92);
+    scaleAnim.setValue(0.95);
     fadeAnim.setValue(0);
 
     Animated.parallel([
       Animated.timing(sweepAnim, {
         toValue: 1,
-        duration: 700,
+        duration: 500,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(scaleAnim, {
         toValue: 1,
-        duration: 500,
-        easing: Easing.out(Easing.back(1.4)),
+        duration: 420,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 350,
+        duration: 300,
         useNativeDriver: true,
       }),
     ]).start();
@@ -184,50 +179,64 @@ export function SpendingDonutCard({
   });
 
   return (
-    <View style={styles.card}>
-      {/* Top Header Row with Scope & Flow Toggle */}
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: palette.bgSurface,
+          borderColor: palette.borderHairline,
+          shadowColor: palette.shadowColor,
+        },
+      ]}>
+      {/* Header Row */}
       <View style={styles.headerRow}>
         <View>
-          <View style={styles.badgeRow}>
-            <View style={styles.neonDot} />
-            <Text style={styles.badgeText}>
-              {mode === 'debit' ? 'SPEND DISTRIBUTION' : 'INCOME DISTRIBUTION'}
-            </Text>
-          </View>
-          <Text style={styles.periodText}>{periodLabel}</Text>
+          <Text style={[styles.title, { color: palette.textPrimary }]}>
+            {mode === 'debit' ? 'Where your money went' : 'Where your income came from'}
+          </Text>
+          <Text style={[styles.periodText, { color: palette.textSecondary }]}>
+            {periodLabel}
+          </Text>
         </View>
 
         {onToggleMode ? (
-          <View style={styles.modeToggleContainer}>
+          <View style={[styles.modeToggle, { backgroundColor: palette.bgSubtle }]}>
             <Pressable
               onPress={() => onToggleMode('debit')}
-              style={[styles.modeBtn, mode === 'debit' && styles.modeBtnActiveExpense]}>
+              style={[
+                styles.modeBtn,
+                mode === 'debit' && { backgroundColor: palette.bgSurface },
+              ]}>
               <Text
                 style={[
                   styles.modeBtnText,
-                  mode === 'debit' && styles.modeBtnTextActiveExpense,
+                  { color: mode === 'debit' ? palette.textPrimary : palette.textSecondary },
+                  mode === 'debit' && styles.modeBtnTextActive,
                 ]}>
-                💸 Spent
+                Spent
               </Text>
             </Pressable>
             <Pressable
               onPress={() => onToggleMode('credit')}
-              style={[styles.modeBtn, mode === 'credit' && styles.modeBtnActiveIncome]}>
+              style={[
+                styles.modeBtn,
+                mode === 'credit' && { backgroundColor: palette.bgSurface },
+              ]}>
               <Text
                 style={[
                   styles.modeBtnText,
-                  mode === 'credit' && styles.modeBtnTextActiveIncome,
+                  { color: mode === 'credit' ? palette.incomePositive : palette.textSecondary },
+                  mode === 'credit' && styles.modeBtnTextActive,
                 ]}>
-                💰 Income
+                Income
               </Text>
             </Pressable>
           </View>
         ) : null}
       </View>
 
-      {/* Main Content: Left Donut + Right Legend */}
+      {/* Donut + Legend */}
       <View style={styles.contentRow}>
-        {/* Left: Animated Donut Ring */}
         <View style={styles.donutContainer}>
           {totalPaise > 0 ? (
             <Animated.View
@@ -239,17 +248,15 @@ export function SpendingDonutCard({
               }}>
               <Svg width={SVG_SIZE} height={SVG_SIZE} viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`}>
                 <G rotation="-90" origin={`${SVG_SIZE / 2}, ${SVG_SIZE / 2}`}>
-                  {/* Subtle Background Ring */}
                   <Circle
                     cx={SVG_SIZE / 2}
                     cy={SVG_SIZE / 2}
                     r={RADIUS}
-                    stroke="rgba(255, 255, 255, 0.05)"
+                    stroke={palette.bgSubtle}
                     strokeWidth={STROKE_WIDTH}
                     fill="none"
                   />
 
-                  {/* Segmented Arcs */}
                   {segments.map((seg) => {
                     const isSelected = selectedCategoryId === seg.id;
                     return (
@@ -264,7 +271,7 @@ export function SpendingDonutCard({
                         strokeDashoffset={seg.strokeDashoffset}
                         strokeLinecap="round"
                         fill="none"
-                        opacity={!selectedCategoryId || isSelected ? 1 : 0.4}
+                        opacity={!selectedCategoryId || isSelected ? 1 : 0.35}
                       />
                     );
                   })}
@@ -272,13 +279,13 @@ export function SpendingDonutCard({
               </Svg>
             </Animated.View>
           ) : (
-            <View style={[styles.emptyRing, { width: SVG_SIZE, height: SVG_SIZE }]}>
+            <View style={{ width: SVG_SIZE, height: SVG_SIZE }}>
               <Svg width={SVG_SIZE} height={SVG_SIZE} viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`}>
                 <Circle
                   cx={SVG_SIZE / 2}
                   cy={SVG_SIZE / 2}
                   r={RADIUS}
-                  stroke="rgba(255, 255, 255, 0.08)"
+                  stroke={palette.borderHairline}
                   strokeWidth={STROKE_WIDTH}
                   strokeDasharray="6 6"
                   fill="none"
@@ -287,16 +294,16 @@ export function SpendingDonutCard({
             </View>
           )}
 
-          {/* Center Label (Total \n ₹38.9k) */}
           <View style={styles.donutCenter}>
-            <Text style={styles.centerLabel}>Total</Text>
-            <Text style={styles.centerAmount} numberOfLines={1}>
+            <Text style={[styles.centerLabel, { color: palette.textSecondary }]}>Total</Text>
+            <Text
+              style={[styles.centerAmount, { color: palette.textPrimary }]}
+              numberOfLines={1}>
               {formatCompactPaise(totalPaise)}
             </Text>
           </View>
         </View>
 
-        {/* Right: Legend Breakdown Rows */}
         <View style={styles.legendContainer}>
           {segments.length > 0 ? (
             segments.map((seg) => {
@@ -310,31 +317,32 @@ export function SpendingDonutCard({
                       onSelectCategory(isSelected ? undefined : seg.id);
                     }
                   }}
-                  style={({ pressed }) => [
+                  style={[
                     styles.legendRow,
-                    isSelected && styles.legendRowSelected,
-                    pressed && styles.legendRowPressed,
+                    isSelected && { backgroundColor: palette.bgSubtle },
                   ]}>
-                  {/* Color Pill */}
-                  <View style={[styles.colorSquare, { backgroundColor: seg.color }]} />
-
-                  {/* Category Name */}
-                  <Text style={styles.categoryName} numberOfLines={1}>
+                  <View style={[styles.colorDot, { backgroundColor: seg.color }]} />
+                  <Text
+                    style={[styles.categoryName, { color: palette.textPrimary }]}
+                    numberOfLines={1}>
                     {seg.name}
                   </Text>
-
-                  {/* Percentage & Amount */}
                   <View style={styles.legendRight}>
-                    <Text style={styles.percentageText}>{seg.percentage}%</Text>
-                    <Text style={styles.amountSub}>{formatPaise(seg.amountPaise)}</Text>
+                    <Text style={[styles.percentageText, { color: palette.textSecondary }]}>
+                      {seg.percentage}%
+                    </Text>
+                    <Text style={[styles.amountSub, { color: palette.textPrimary }]}>
+                      {formatPaise(seg.amountPaise)}
+                    </Text>
                   </View>
                 </Pressable>
               );
             })
           ) : (
             <View style={styles.emptyLegendBox}>
-              <Text style={styles.emptyLegendText}>No transactions recorded</Text>
-              <Text style={styles.emptyLegendSub}>for this period scope.</Text>
+              <Text style={[styles.emptyLegendText, { color: palette.textSecondary }]}>
+                No entries in this period
+              </Text>
             </View>
           )}
         </View>
@@ -345,97 +353,53 @@ export function SpendingDonutCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0C0E14',
-    borderRadius: 22,
+    borderRadius: 18,
     padding: 16,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
     gap: 14,
-    shadowColor: '#00F0FF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
-    paddingBottom: 10,
-  },
-  badgeRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
-  neonDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#00F0FF',
-  },
-  badgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#00F0FF',
-    letterSpacing: 0.8,
+  title: {
+    fontSize: 15,
+    fontWeight: '700',
   },
   periodText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#8A96AD',
-    marginTop: 2,
+    fontSize: 12.5,
   },
-  modeToggleContainer: {
+  modeToggle: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderRadius: 10,
     padding: 3,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 4,
+    gap: 2,
   },
   modeBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 7,
-  },
-  modeBtnActiveExpense: {
-    backgroundColor: 'rgba(255, 109, 0, 0.2)',
-    borderWidth: 1,
-    borderColor: '#FF6D00',
-  },
-  modeBtnActiveIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.2)',
-    borderWidth: 1,
-    borderColor: '#00E676',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
   },
   modeBtnText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#8A96AD',
+    fontSize: 12,
+    fontWeight: '500',
   },
-  modeBtnTextActiveExpense: {
-    color: '#FF6D00',
-  },
-  modeBtnTextActiveIncome: {
-    color: '#00E676',
+  modeBtnTextActive: {
+    fontWeight: '600',
   },
   contentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 14,
   },
   donutContainer: {
-    width: SVG_SIZE,
-    height: SVG_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
     position: 'relative',
-  },
-  emptyRing: {
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -445,21 +409,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   centerLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#8A96AD',
-    letterSpacing: 0.5,
+    fontSize: 11.5,
+    fontWeight: '500',
   },
   centerAmount: {
     fontSize: 16,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
-    marginTop: 1,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   legendContainer: {
     flex: 1,
-    gap: 8,
+    gap: 6,
   },
   legendRow: {
     flexDirection: 'row',
@@ -467,53 +427,35 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 6,
     borderRadius: 8,
-    gap: 8,
+    gap: 7,
   },
-  legendRowSelected: {
-    backgroundColor: 'rgba(0, 240, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
-  },
-  legendRowPressed: {
-    opacity: 0.7,
-  },
-  colorSquare: {
-    width: 10,
-    height: 10,
-    borderRadius: 3,
+  colorDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   categoryName: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#DCE4F0',
+    fontSize: 13,
+    fontWeight: '500',
   },
   legendRight: {
     alignItems: 'flex-end',
   },
   percentageText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   amountSub: {
-    fontSize: 9,
-    color: '#65738E',
-    marginTop: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   emptyLegendBox: {
-    paddingVertical: 18,
+    paddingVertical: 16,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   emptyLegendText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#8A96AD',
-  },
-  emptyLegendSub: {
-    fontSize: 10,
-    color: '#5A667D',
-    marginTop: 2,
+    fontSize: 13,
   },
 });

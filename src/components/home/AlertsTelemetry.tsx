@@ -1,6 +1,9 @@
 import React from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AlertCircle, Bell, X } from 'lucide-react-native';
+
 import { AlertItem } from '@/hooks/useHomeDashboard';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface AlertsTelemetryProps {
   alerts: AlertItem[];
@@ -9,46 +12,58 @@ interface AlertsTelemetryProps {
 }
 
 export function AlertsTelemetry({ alerts, onDismiss, onPressAlert }: AlertsTelemetryProps) {
+  const { palette } = useAppTheme();
+
   if (alerts.length === 0) return null;
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerTitleRow}>
-          <Text style={styles.headerIcon}>⚡</Text>
-          <Text style={styles.headerTitle}>ACTIONABLE INTELLIGENCE ({alerts.length})</Text>
-        </View>
-      </View>
+      <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+        Updates ({alerts.length})
+      </Text>
 
       <View style={styles.alertList}>
         {alerts.map((item) => {
           const isWarning = item.severity === 'warning';
-          const badgeColor = isWarning ? '#FFB300' : '#FF3B30';
+          const accentColor = isWarning ? palette.cautionAmber : palette.alertCrimson;
+          const softBg = isWarning ? palette.cautionSoft : palette.alertSoft;
 
           return (
             <Pressable
               key={item.id}
               onPress={() => onPressAlert?.(item)}
-              style={[
+              style={({ pressed }) => [
                 styles.alertItem,
-                { borderLeftColor: badgeColor },
+                {
+                  backgroundColor: palette.bgSurface,
+                  borderColor: palette.borderHairline,
+                },
+                pressed && styles.pressed,
               ]}>
+              <View style={[styles.iconWrap, { backgroundColor: softBg }]}>
+                {isWarning ? (
+                  <Bell color={accentColor} size={17} strokeWidth={2} />
+                ) : (
+                  <AlertCircle color={accentColor} size={17} strokeWidth={2} />
+                )}
+              </View>
+
               <View style={styles.alertContent}>
-                <View style={styles.titleRow}>
-                  <Text style={[styles.alertTitle, { color: '#FFFFFF' }]}>
-                    {item.title}
-                  </Text>
-                </View>
+                <Text style={[styles.alertTitle, { color: palette.textPrimary }]}>
+                  {item.title}
+                </Text>
                 {item.subtitle ? (
-                  <Text style={styles.alertSubtitle}>{item.subtitle}</Text>
+                  <Text style={[styles.alertSubtitle, { color: palette.textSecondary }]}>
+                    {item.subtitle}
+                  </Text>
                 ) : null}
               </View>
 
               <Pressable
                 onPress={() => onDismiss(item.id)}
-                hitSlop={8}
-                style={styles.dismissButton}>
-                <Text style={styles.dismissText}>✕</Text>
+                hitSlop={10}
+                style={[styles.dismissBtn, { backgroundColor: palette.bgSubtle }]}>
+                <X color={palette.textSecondary} size={14} strokeWidth={2} />
               </Pressable>
             </Pressable>
           );
@@ -62,25 +77,10 @@ const styles = StyleSheet.create({
   container: {
     gap: 8,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  headerIcon: {
-    fontSize: 12,
-  },
-  headerTitle: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#FFB300',
-    letterSpacing: 1.2,
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    paddingHorizontal: 2,
   },
   alertList: {
     gap: 8,
@@ -88,38 +88,39 @@ const styles = StyleSheet.create({
   alertItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#0F131C',
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderLeftWidth: 3.5,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    gap: 12,
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  iconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   alertContent: {
     flex: 1,
-    gap: 3,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    gap: 2,
   },
   alertTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   alertSubtitle: {
-    fontSize: 11,
-    color: '#8E9BB0',
+    fontSize: 12.5,
+    lineHeight: 17,
   },
-  dismissButton: {
-    padding: 6,
-    marginLeft: 8,
-  },
-  dismissText: {
-    fontSize: 12,
-    color: '#65738E',
-    fontWeight: '700',
+  dismissBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

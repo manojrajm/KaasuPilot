@@ -1,9 +1,8 @@
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Animated,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,16 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  Palette,
+  Plus,
+  Sparkles,
+  Tags,
+  Vibrate,
+} from 'lucide-react-native';
 
 import { BankCard } from '@/components/cards/BankCard';
 import { cardPropsFromAccount } from '@/components/cards/cardProps';
@@ -30,7 +39,9 @@ import { ShareAppModal } from '@/components/profile/ShareAppModal';
 import { useAppLock } from '@/components/security/LockProvider';
 import { TeslaHudModal } from '@/components/ui/TeslaHudModal';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { ThemePreference } from '@/domain/profile/types';
 import { useAccounts } from '@/hooks/useAccounts';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { useCategories } from '@/hooks/useCategories';
 import { useProfile } from '@/hooks/useProfile';
 import { profilePhotoService } from '@/services/profilePhoto';
@@ -38,8 +49,9 @@ import { profilePhotoService } from '@/services/profilePhoto';
 export default function ProfileScreen() {
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
+  const { palette } = useAppTheme();
   const { setupPin } = useAppLock();
-  const { accounts, byId: accountsById } = useAccounts();
+  const { byId: accountsById } = useAccounts();
   const { expenseCategories, incomeCategories } = useCategories();
 
   const {
@@ -54,9 +66,9 @@ export default function ProfileScreen() {
     toggleHaptics,
     toggleVideoReactions,
     toggleThreeVault,
+    setThemeMode,
   } = useProfile();
 
-  // Modals state
   const [showEditModal, setShowEditModal] = useState(false);
   const [showCategoryStudio, setShowCategoryStudio] = useState(false);
   const [showNotificationModal, setShowNotificationModal] = useState(false);
@@ -81,35 +93,34 @@ export default function ProfileScreen() {
     title: '',
   });
 
-  // Entrance animation
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(14)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(12));
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
     ]).start();
   }, [fadeAnim, slideAnim]);
 
   const handlePressAvatar = () => {
-    Alert.alert('Pilot Avatar', 'Update your personal profile photo', [
+    Alert.alert('Profile photo', 'Choose how to update your photo', [
       {
-        text: 'Choose from Gallery',
+        text: 'Choose from gallery',
         onPress: async () => {
           await profilePhotoService.pickFromGallery();
         },
       },
       {
-        text: 'Take Photo',
+        text: 'Take photo',
         onPress: async () => {
           await profilePhotoService.takePhoto();
         },
@@ -117,7 +128,7 @@ export default function ProfileScreen() {
       ...(profile.photoUri
         ? [
             {
-              text: 'Remove Photo',
+              text: 'Remove photo',
               style: 'destructive' as const,
               onPress: async () => {
                 await profilePhotoService.removePhoto();
@@ -130,16 +141,17 @@ export default function ProfileScreen() {
   };
 
   const salaryAccount = profile.salaryAccountId ? accountsById[profile.salaryAccountId] : undefined;
+  const activeThemePref: ThemePreference = experience.themeMode ?? 'system';
 
   return (
-    <View style={styles.screenContainer}>
+    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
           {
             paddingTop: Math.max(safeAreaInsets.top, Spacing.three),
-            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.six + 48,
+            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.four,
           },
         ]}
         nestedScrollEnabled={true}
@@ -153,33 +165,46 @@ export default function ProfileScreen() {
               transform: [{ translateY: slideAnim }],
             },
           ]}>
-          {/* 1. Header Bar */}
+          {/* 1. Header */}
           <View style={styles.headerBar}>
-            <View>
-              <Text style={styles.headerTitle}>PROFILE & VAULT</Text>
-            </View>
+            <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
+              Profile
+            </Text>
 
             <Pressable
               onPress={() => router.push('/')}
-              style={styles.homeBackBtn}
+              style={[
+                styles.homeBackBtn,
+                {
+                  backgroundColor: palette.bgSurface,
+                  borderColor: palette.borderHairline,
+                },
+              ]}
               hitSlop={8}>
-              <Text style={styles.homeBackText}>‹ Home</Text>
+              <ChevronLeft color={palette.textPrimary} size={16} strokeWidth={2} />
+              <Text style={[styles.homeBackText, { color: palette.textPrimary }]}>
+                Home
+              </Text>
             </Pressable>
           </View>
 
-          {/* 2. Pilot Identity & Callsign Card */}
+          {/* 2. Personal Profile Card */}
           <PilotIdentityCard
             profile={profile}
             onEdit={() => setShowEditModal(true)}
             onPressAvatar={handlePressAvatar}
           />
 
-          {/* 3. Connected Payment Cards Carousel */}
+          {/* 3. Connected Cards Carousel */}
           <View style={styles.cardSection}>
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>CONNECTED ACCOUNTS & CARDS</Text>
+              <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+                Accounts & cards
+              </Text>
               <Pressable onPress={() => router.push('/cards/index')} hitSlop={8}>
-                <Text style={styles.manageCardsText}>Manage ({cards.length}) ›</Text>
+                <Text style={[styles.manageCardsText, { color: palette.brandPrimary }]}>
+                  Manage ({cards.length}) ›
+                </Text>
               </Pressable>
             </View>
 
@@ -191,7 +216,7 @@ export default function ProfileScreen() {
                 <View key={c.id} style={styles.cardWrapper}>
                   <BankCard
                     {...cardPropsFromAccount(c)}
-                    width={280}
+                    width={272}
                     onPress={() => router.push({ pathname: '/cards/[id]', params: { id: c.id } })}
                   />
                 </View>
@@ -199,22 +224,65 @@ export default function ProfileScreen() {
 
               <Pressable
                 onPress={() => router.push('/cards/new')}
-                style={styles.addCardTile}>
-                <Text style={styles.addCardIcon}>＋</Text>
-                <Text style={styles.addCardText}>Add Card</Text>
-                <Text style={styles.addCardSub}>Debit or Credit</Text>
+                style={[
+                  styles.addCardTile,
+                  {
+                    borderColor: palette.brandBorder,
+                    backgroundColor: palette.brandSoft,
+                  },
+                ]}>
+                <Plus color={palette.brandPrimary} size={24} strokeWidth={2.2} />
+                <Text style={[styles.addCardText, { color: palette.brandPrimary }]}>
+                  Add card
+                </Text>
+                <Text style={[styles.addCardSub, { color: palette.textSecondary }]}>
+                  Debit or Credit
+                </Text>
               </Pressable>
             </ScrollView>
           </View>
 
-          {/* 4. Financial Telemetry Parameters */}
+          {/* 4. Salary & Cycle */}
           <FinancialTelemetryCard
             profile={profile}
             salaryAccountName={salaryAccount?.name}
             onEdit={() => setShowEditModal(true)}
           />
 
-          {/* 5. Biometric & Vault Privacy */}
+          {/* 5. Categories */}
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+              Spending categories
+            </Text>
+
+            <Pressable
+              onPress={() => setShowCategoryStudio(true)}
+              style={({ pressed }) => [
+                styles.singleActionCard,
+                {
+                  backgroundColor: palette.bgSurface,
+                  borderColor: palette.borderHairline,
+                },
+                pressed && { backgroundColor: palette.bgSubtle },
+              ]}>
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconBox, { backgroundColor: palette.brandSoft }]}>
+                  <Tags color={palette.brandPrimary} size={17} strokeWidth={2} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                    Customize categories
+                  </Text>
+                  <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                    {expenseCategories.length} expense • {incomeCategories.length} income
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight color={palette.textSecondary} size={18} strokeWidth={2} />
+            </Pressable>
+          </View>
+
+          {/* 6. Privacy & Security */}
           <SecurityVaultCard
             security={security}
             onToggleBiometric={() => toggleBiometric(setupPin)}
@@ -223,126 +291,181 @@ export default function ProfileScreen() {
             onOpenNotifications={() => setShowNotificationModal(true)}
           />
 
-          {/* 6. Custom Taxonomy & Category Studio */}
-          <View style={styles.categoryStudioCard}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>TAXONOMY & CATEGORIES</Text>
-              <Text style={styles.categoryStudioBadge}>EXPENSE & INCOME</Text>
-            </View>
+          {/* 7. Appearance & Preferences */}
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+              Appearance & preferences
+            </Text>
 
-            <View style={styles.categoryStudioRow}>
-              <View style={styles.categoryStudioLeft}>
-                <Text style={styles.categoryStudioIcon}>🏷️</Text>
-                <View style={styles.categoryStudioMeta}>
-                  <Text style={styles.categoryStudioName}>CATEGORY STUDIO</Text>
-                  <Text style={styles.categoryStudioSub}>
-                    {expenseCategories.length} Outflows • {incomeCategories.length} Inflows
-                  </Text>
+            <View
+              style={[
+                styles.groupedCard,
+                {
+                  backgroundColor: palette.bgSurface,
+                  borderColor: palette.borderHairline,
+                },
+              ]}>
+              {/* Theme Selector */}
+              <View style={styles.colRow}>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+                    <Palette color={palette.textPrimary} size={17} strokeWidth={1.9} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                      App theme
+                    </Text>
+                    <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                      Warm daylight or quiet dark mode
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={[styles.themeBar, { backgroundColor: palette.bgSubtle }]}>
+                  {(
+                    [
+                      { key: 'system', label: 'Auto' },
+                      { key: 'light', label: 'Light' },
+                      { key: 'dark', label: 'Dark' },
+                    ] as { key: ThemePreference; label: string }[]
+                  ).map((opt) => {
+                    const isSelected = activeThemePref === opt.key;
+                    return (
+                      <Pressable
+                        key={opt.key}
+                        onPress={() => setThemeMode(opt.key)}
+                        style={[
+                          styles.themePill,
+                          isSelected && { backgroundColor: palette.bgSurface },
+                        ]}>
+                        <Text
+                          style={[
+                            styles.themePillText,
+                            { color: isSelected ? palette.textPrimary : palette.textSecondary },
+                            isSelected && styles.themePillTextActive,
+                          ]}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               </View>
 
-              <Pressable
-                onPress={() => setShowCategoryStudio(true)}
-                style={styles.categoryStudioBtn}>
-                <Text style={styles.categoryStudioBtnText}>MANAGE ›</Text>
-              </Pressable>
-            </View>
-          </View>
+              <View style={[styles.divider, { backgroundColor: palette.borderHairline }]} />
 
-          {/* 7. Cockpit Experience & Audio-Haptic Feedback */}
-          <View style={styles.experienceCard}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>COCKPIT EXPERIENCE</Text>
-              <Text style={styles.experienceSubBadge}>FEEDBACK & GRAPHICS</Text>
-            </View>
-
-            <View style={styles.expSettingsList}>
-              {/* Toggle: Motor Haptics */}
-              <View style={styles.expRow}>
-                <View style={styles.expLeft}>
-                  <Text style={styles.expIcon}>⚡</Text>
-                  <View>
-                    <Text style={styles.expLabel}>CYBER MOTOR HAPTICS</Text>
-                    <Text style={styles.expSub}>Tactile feedback on taps & saves</Text>
+              {/* Haptics */}
+              <View style={styles.row}>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+                    <Vibrate color={palette.textPrimary} size={17} strokeWidth={1.9} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                      Haptic touch feedback
+                    </Text>
+                    <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                      Subtle vibration on taps and saves
+                    </Text>
                   </View>
                 </View>
                 <Switch
                   value={experience.hapticsEnabled}
                   onValueChange={toggleHaptics}
-                  trackColor={{ false: '#161B26', true: 'rgba(255, 215, 0, 0.4)' }}
-                  thumbColor={experience.hapticsEnabled ? '#FFD700' : '#65738E'}
+                  trackColor={{ false: palette.bgSubtle, true: palette.brandBorder }}
+                  thumbColor={experience.hapticsEnabled ? palette.brandPrimary : palette.textMuted}
                 />
               </View>
 
-              <View style={styles.expDivider} />
+              <View style={[styles.divider, { backgroundColor: palette.borderHairline }]} />
 
-              {/* Toggle: Video Emotion Reactions */}
-              <View style={styles.expRow}>
-                <View style={styles.expLeft}>
-                  <Text style={styles.expIcon}>🎬</Text>
-                  <View>
-                    <Text style={styles.expLabel}>VIDEO EMOTION REACTIONS</Text>
-                    <Text style={styles.expSub}>Play MP4 animations on income & expense</Text>
+              {/* Video Reactions */}
+              <View style={styles.row}>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+                    <Film color={palette.textPrimary} size={17} strokeWidth={1.9} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                      Celebration animations
+                    </Text>
+                    <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                      Short clips when saving income or expenses
+                    </Text>
                   </View>
                 </View>
                 <Switch
                   value={experience.videoReactionsEnabled}
                   onValueChange={toggleVideoReactions}
-                  trackColor={{ false: '#161B26', true: 'rgba(0, 230, 118, 0.4)' }}
-                  thumbColor={experience.videoReactionsEnabled ? '#00E676' : '#65738E'}
+                  trackColor={{ false: palette.bgSubtle, true: palette.brandBorder }}
+                  thumbColor={
+                    experience.videoReactionsEnabled ? palette.brandPrimary : palette.textMuted
+                  }
                 />
               </View>
 
-              <View style={styles.expDivider} />
+              <View style={[styles.divider, { backgroundColor: palette.borderHairline }]} />
 
-              {/* Toggle: Three.js 3D Vault */}
-              <View style={styles.expRow}>
-                <View style={styles.expLeft}>
-                  <Text style={styles.expIcon}>🧊</Text>
-                  <View>
-                    <Text style={styles.expLabel}>3D VAULT ENGINE</Text>
-                    <Text style={styles.expSub}>Real-time WebGL photon particles</Text>
+              {/* 3D Effect */}
+              <View style={styles.row}>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+                    <Sparkles color={palette.textPrimary} size={17} strokeWidth={1.9} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                      3D visual effects
+                    </Text>
+                    <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                      Interactive particle graphics
+                    </Text>
                   </View>
                 </View>
                 <Switch
                   value={experience.threeVaultEnabled}
                   onValueChange={toggleThreeVault}
-                  trackColor={{ false: '#161B26', true: 'rgba(0, 240, 255, 0.4)' }}
-                  thumbColor={experience.threeVaultEnabled ? '#00F0FF' : '#65738E'}
+                  trackColor={{ false: palette.bgSubtle, true: palette.brandBorder }}
+                  thumbColor={
+                    experience.threeVaultEnabled ? palette.brandPrimary : palette.textMuted
+                  }
                 />
               </View>
             </View>
           </View>
 
-          {/* 7. Monthly Excel Reports & Instant Vault Backup */}
+          {/* 8. Reports & Backup */}
           <MonthlyReportAuditCard
             onOpenInstantBackup={() => setVaultModal({ visible: true, mode: 'export' })}
             onOpenRestoreBackup={() => setVaultModal({ visible: true, mode: 'restore' })}
           />
 
-          {/* 8. Share App Minimalist Action */}
-          <ShareAppButton onPress={() => setShowShareModal(true)} />
-
-          {/* 9. Lead Architect Credit Card */}
-          <DeveloperCreditCard
-            developerName="Manoj Raj"
-            role="Lead Architect"
-            onPress={() => setShowDeveloperModal(true)}
-          />
-
-          {/* System Telemetry Footer */}
-          <View style={styles.footerSeal}>
-            <Text style={styles.footerVersion}>
-              KASUPILOT • v2.4.0 (CYBER COCKPIT EDITION)
+          {/* 9. Share & About */}
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+              About
             </Text>
-            <Text style={styles.footerSub}>
-              100% LOCAL VAULT • ZERO TRACKING • HARDWARE ENCRYPTED
+            <View style={{ gap: 8 }}>
+              <ShareAppButton onPress={() => setShowShareModal(true)} />
+              <DeveloperCreditCard
+                developerName="Manoj Raj"
+                role="App creator"
+                onPress={() => setShowDeveloperModal(true)}
+              />
+            </View>
+          </View>
+
+          {/* Clean Footer */}
+          <View style={styles.footerSeal}>
+            <Text style={[styles.footerVersion, { color: palette.textSecondary }]}>
+              KasuPilot v2.5.1
+            </Text>
+            <Text style={[styles.footerSub, { color: palette.textMuted }]}>
+              Stored privately on your device
             </Text>
           </View>
         </Animated.View>
       </ScrollView>
 
-      {/* Edit Profile Telemetry Modal */}
       <EditProfileModal
         visible={showEditModal}
         profile={profile}
@@ -351,16 +474,15 @@ export default function ProfileScreen() {
           updateProfile(patch);
           setHudModal({
             visible: true,
-            title: 'Profile Telemetry Updated',
-            subtitle: 'Changes saved locally to your device encryption storage.',
+            title: 'Profile updated',
+            subtitle: 'Your changes have been saved to this device.',
             icon: '✓',
-            badge: 'LOCAL STATE SYNCHRONIZED',
-            accentColor: '#00E676',
+            badge: 'Saved',
+            accentColor: palette.incomePositive,
           });
         }}
       />
 
-      {/* HUD System Notification Modal */}
       <TeslaHudModal
         visible={hudModal.visible}
         title={hudModal.title}
@@ -371,7 +493,6 @@ export default function ProfileScreen() {
         onClose={() => setHudModal((prev) => ({ ...prev, visible: false }))}
       />
 
-      {/* Cold Vault Export & Restore Modal */}
       <ColdVaultModal
         visible={vaultModal.visible}
         initialMode={vaultModal.mode}
@@ -379,34 +500,30 @@ export default function ProfileScreen() {
         onRestoreSuccess={(summary) => {
           setHudModal({
             visible: true,
-            title: 'Cold Vault Restored',
+            title: 'Backup restored',
             subtitle: summary,
             icon: '✓',
-            badge: 'LEDGER RECONCILIATION COMPLETE',
-            accentColor: '#00E676',
+            badge: 'Restored',
+            accentColor: palette.incomePositive,
           });
         }}
       />
 
-      {/* Native Push Notifications Telemetry & Reminders */}
       <NotificationSettingsModal
         visible={showNotificationModal}
         onClose={() => setShowNotificationModal(false)}
       />
 
-      {/* Developer Profile Dossier & Sponsor Modal */}
       <DeveloperDossierModal
         visible={showDeveloperModal}
         onClose={() => setShowDeveloperModal(false)}
       />
 
-      {/* Category Studio Manager */}
       <CategoryStudioModal
         visible={showCategoryStudio}
         onClose={() => setShowCategoryStudio(false)}
       />
 
-      {/* Share KasuPilot v2.5.1 APK Popup Modal */}
       <ShareAppModal
         visible={showShareModal}
         onClose={() => setShowShareModal(false)}
@@ -418,47 +535,48 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
-    backgroundColor: '#07090E',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
   },
   contentWrapper: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: Spacing.three,
+    gap: 16,
   },
   headerBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 4,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '700',
     letterSpacing: -0.5,
   },
   homeBackBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   homeBackText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#8E9BB0',
+    fontSize: 13,
+    fontWeight: '600',
   },
   cardSection: {
-    gap: 12,
+    gap: 10,
+  },
+  sectionBlock: {
+    gap: 8,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -467,18 +585,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   sectionTitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 1.2,
+    fontSize: 13,
+    fontWeight: '600',
+    paddingHorizontal: 4,
   },
   manageCardsText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#00F0FF',
+    fontSize: 13,
+    fontWeight: '600',
   },
   horizontalCardsScroll: {
-    paddingVertical: 4,
+    paddingVertical: 2,
     gap: 12,
     alignItems: 'center',
   },
@@ -487,161 +603,103 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   addCardTile: {
-    width: 140,
-    height: 280 / 1.586,
+    width: 136,
+    height: 272 / 1.586,
     borderRadius: 14,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: 'rgba(0, 240, 255, 0.35)',
-    backgroundColor: 'rgba(0, 240, 255, 0.04)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     padding: 8,
   },
-  addCardIcon: {
-    fontSize: 26,
-    color: '#00F0FF',
-    fontWeight: '800',
-  },
   addCardText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '600',
   },
   addCardSub: {
-    fontSize: 10,
-    color: '#8A96AD',
+    fontSize: 11.5,
   },
-  experienceCard: {
-    backgroundColor: '#0D111A',
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 12,
-  },
-  experienceSubBadge: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#00F0FF',
-    letterSpacing: 0.6,
-  },
-  expSettingsList: {
-    backgroundColor: '#07090E',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  expRow: {
+  singleActionCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
-  expLeft: {
+  groupedCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 12,
+  },
+  colRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 13,
     gap: 10,
+  },
+  rowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     flex: 1,
-    paddingRight: 8,
   },
-  expIcon: {
-    fontSize: 18,
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  expLabel: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 0.6,
+  rowTitle: {
+    fontSize: 14.5,
+    fontWeight: '600',
   },
-  expSub: {
-    fontSize: 9,
-    color: '#65738E',
-    marginTop: 1,
+  rowSub: {
+    fontSize: 12.5,
   },
-  expDivider: {
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    marginVertical: 4,
+  themeBar: {
+    flexDirection: 'row',
+    borderRadius: 10,
+    padding: 3,
+    gap: 4,
+  },
+  themePill: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  themePillText: {
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  themePillTextActive: {
+    fontWeight: '600',
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 62,
   },
   footerSeal: {
     alignItems: 'center',
     paddingVertical: 14,
-    gap: 4,
+    gap: 3,
   },
   footerVersion: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 1.2,
+    fontSize: 13,
+    fontWeight: '600',
   },
   footerSub: {
-    fontSize: 8.5,
-    fontWeight: '700',
-    color: '#4B5569',
-    letterSpacing: 0.8,
-  },
-  categoryStudioCard: {
-    backgroundColor: '#0D111A',
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 12,
-  },
-  categoryStudioBadge: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#00F0FF',
-    letterSpacing: 0.6,
-  },
-  categoryStudioRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#07090E',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  categoryStudioLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  categoryStudioIcon: {
-    fontSize: 22,
-  },
-  categoryStudioMeta: {
-    flex: 1,
-    gap: 2,
-  },
-  categoryStudioName: {
     fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.6,
-  },
-  categoryStudioSub: {
-    fontSize: 10,
-    color: '#8E9BB0',
-  },
-  categoryStudioBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    borderWidth: 1,
-    borderColor: '#00F0FF',
-  },
-  categoryStudioBtnText: {
-    color: '#00F0FF',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
   },
 });

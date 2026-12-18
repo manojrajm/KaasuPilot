@@ -1,7 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight, Wallet } from 'lucide-react-native';
+
 import { formatPaise } from '@/domain/money/format';
 import { TransactionItem } from '@/hooks/useHomeDashboard';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface RecentTransactionsFeedProps {
   transactions: TransactionItem[];
@@ -14,250 +17,208 @@ export function RecentTransactionsFeed({
   onPressViewAll,
   onPressTransaction,
 }: RecentTransactionsFeedProps) {
+  const { palette } = useAppTheme();
+
   return (
     <View style={styles.container}>
-      {/* Feed Header */}
+      {/* Section Header */}
       <View style={styles.feedHeader}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.headerPulseDot}>●</Text>
-          <Text style={styles.sectionTitle}>RECENT ACTIVITY</Text>
-        </View>
-        <Pressable onPress={onPressViewAll} hitSlop={10} style={styles.viewAllBtn}>
-          <Text style={styles.viewAllText}>
-            View All ({transactions.length}) ›
+        <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+          Recent transactions
+        </Text>
+        <Pressable onPress={onPressViewAll} hitSlop={10} style={styles.seeAllBtn}>
+          <Text style={[styles.seeAllText, { color: palette.brandPrimary }]}>
+            See all ({transactions.length})
           </Text>
+          <ChevronRight color={palette.brandPrimary} size={14} strokeWidth={2.2} />
         </Pressable>
       </View>
 
       {/* Empty State */}
       {transactions.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>💳</Text>
-          <Text style={styles.emptyTitle}>No Transactions Yet</Text>
-          <Text style={styles.emptySub}>
-            New bank SMS or manual entries will appear here automatically.
+        <View
+          style={[
+            styles.emptyCard,
+            {
+              backgroundColor: palette.bgSurface,
+              borderColor: palette.borderHairline,
+            },
+          ]}>
+          <View style={[styles.emptyIconWrap, { backgroundColor: palette.bgSubtle }]}>
+            <Wallet color={palette.textSecondary} size={22} strokeWidth={1.75} />
+          </View>
+          <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
+            No transactions yet
+          </Text>
+          <Text style={[styles.emptySub, { color: palette.textSecondary }]}>
+            Tap + below to add an expense, or review bank SMS alerts automatically.
           </Text>
         </View>
-      ) : null}
+      ) : (
+        /* Grouped Card List with Hairline Dividers (Apple Wallet / Amazon style) */
+        <View
+          style={[
+            styles.groupedCard,
+            {
+              backgroundColor: palette.bgSurface,
+              borderColor: palette.borderHairline,
+              shadowColor: palette.shadowColor,
+            },
+          ]}>
+          {transactions.map((tx, idx) => {
+            const isCredit = tx.direction === 'credit';
+            const amountSign = isCredit ? '+ ' : '- ';
+            const amountColor = isCredit ? palette.incomePositive : palette.textPrimary;
+            const isLast = idx === transactions.length - 1;
 
-      {/* High-Fidelity Pro Transaction Stream */}
-      <View style={styles.txStream}>
-        {transactions.map((tx) => {
-          const isCredit = tx.direction === 'credit';
-          const amountSign = isCredit ? '+ ' : '- ';
-          const amountColor = isCredit ? '#00E676' : '#FFFFFF';
-
-          return (
-            <Pressable
-              key={tx.id}
-              onPress={() => onPressTransaction?.(tx)}
-              style={({ pressed }) => [
-                styles.txCard,
-                pressed && styles.txCardPressed,
-              ]}>
-              <View style={styles.txMain}>
-                {/* 1. Category 3D Icon Container */}
-                <View
-                  style={[
-                    styles.iconBox,
-                    isCredit ? styles.iconBoxCredit : styles.iconBoxDebit,
+            return (
+              <React.Fragment key={tx.id}>
+                <Pressable
+                  onPress={() => onPressTransaction?.(tx)}
+                  style={({ pressed }) => [
+                    styles.txRow,
+                    pressed && { backgroundColor: palette.bgSubtle },
                   ]}>
-                  <Text style={styles.categoryEmoji}>{tx.icon}</Text>
-                </View>
-
-                {/* 2. Merchant & Category/Date Meta */}
-                <View style={styles.txMeta}>
-                  <Text style={styles.merchantName} numberOfLines={1}>
-                    {tx.merchant}
-                  </Text>
-                  <View style={styles.subMetaRow}>
-                    <View style={styles.categoryPill}>
-                      <Text style={styles.categoryPillText} numberOfLines={1}>
-                        {tx.category}
-                      </Text>
-                    </View>
-                    <Text style={styles.dotSeparator}>•</Text>
-                    <Text style={styles.dateText}>{tx.dateStr}</Text>
-                  </View>
-                </View>
-
-                {/* 3. Amount Section */}
-                <View style={styles.amountSection}>
-                  <Text
+                  <View
                     style={[
-                      styles.txAmount,
-                      { color: amountColor },
-                      isCredit && styles.creditGlow,
+                      styles.iconBox,
+                      {
+                        backgroundColor: isCredit
+                          ? palette.incomeSoft
+                          : palette.bgSubtle,
+                      },
                     ]}>
+                    <Text style={styles.categoryEmoji}>{tx.icon}</Text>
+                  </View>
+
+                  <View style={styles.txMeta}>
+                    <Text
+                      style={[styles.merchantName, { color: palette.textPrimary }]}
+                      numberOfLines={1}>
+                      {tx.merchant}
+                    </Text>
+                    <Text
+                      style={[styles.subMetaText, { color: palette.textSecondary }]}
+                      numberOfLines={1}>
+                      {tx.category} • {tx.dateStr}
+                    </Text>
+                  </View>
+
+                  <Text style={[styles.txAmount, { color: amountColor }]}>
                     {amountSign}
                     {formatPaise(tx.amountPaise)}
                   </Text>
-                  <Text style={styles.tapChevron}>›</Text>
-                </View>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+                </Pressable>
+
+                {!isLast ? (
+                  <View
+                    style={[
+                      styles.rowDivider,
+                      { backgroundColor: palette.borderHairline },
+                    ]}
+                  />
+                ) : null}
+              </React.Fragment>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 12,
+    gap: 10,
   },
   feedHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  headerPulseDot: {
-    fontSize: 9,
-    color: '#00F0FF',
+    paddingHorizontal: 2,
   },
   sectionTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 1.2,
-  },
-  viewAllBtn: {
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-  },
-  viewAllText: {
-    fontSize: 12,
+    fontSize: 16,
     fontWeight: '700',
-    color: '#00F0FF',
+    letterSpacing: -0.2,
+  },
+  seeAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  seeAllText: {
+    fontSize: 13.5,
+    fontWeight: '600',
   },
   emptyCard: {
-    backgroundColor: '#0D111A',
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 18,
+    borderWidth: 1,
     padding: 24,
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
-  emptyIcon: {
-    fontSize: 28,
+  emptyIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   emptyTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontWeight: '600',
   },
   emptySub: {
-    fontSize: 12,
-    color: '#7E8B9F',
+    fontSize: 13,
     textAlign: 'center',
+    lineHeight: 19,
   },
-  txStream: {
-    gap: 10,
-  },
-  txCard: {
-    backgroundColor: '#0E131E',
+  groupedCard: {
     borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 2,
   },
-  txCardPressed: {
-    backgroundColor: '#151C2A',
-    borderColor: 'rgba(0, 240, 255, 0.25)',
-  },
-  txMain: {
+  txRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    gap: 12,
   },
   iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-  },
-  iconBoxDebit: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  iconBoxCredit: {
-    backgroundColor: 'rgba(0, 230, 118, 0.12)',
-    borderColor: 'rgba(0, 230, 118, 0.35)',
   },
   categoryEmoji: {
-    fontSize: 20,
+    fontSize: 18,
   },
   txMeta: {
     flex: 1,
-    paddingLeft: 14,
-    paddingRight: 8,
-    gap: 4,
+    gap: 2,
   },
   merchantName: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
+    fontSize: 15,
+    fontWeight: '600',
   },
-  subMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  categoryPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    maxWidth: 130,
-  },
-  categoryPillText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#8E9BB0',
-  },
-  dotSeparator: {
-    fontSize: 10,
-    color: '#55637A',
-  },
-  dateText: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: '#65738E',
-  },
-  amountSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  subMetaText: {
+    fontSize: 12.5,
   },
   txAmount: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
-  creditGlow: {
-    textShadowColor: 'rgba(0, 230, 118, 0.45)',
-    textShadowRadius: 8,
-    textShadowOffset: { width: 0, height: 0 },
-  },
-  tapChevron: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#55637A',
+    fontVariant: ['tabular-nums'],
+  },
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 66,
   },
 });

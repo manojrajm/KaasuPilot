@@ -22,10 +22,13 @@ export interface SecuritySettings {
   privacyCurtainEnabled: boolean;
 }
 
+export type ThemePreference = 'system' | 'light' | 'dark';
+
 export interface ExperienceSettings {
   hapticsEnabled: boolean;
   videoReactionsEnabled: boolean;
   threeVaultEnabled: boolean;
+  themeMode?: ThemePreference;
 }
 
 /** Salary-cycle bookkeeping kept between app launches. */
@@ -42,8 +45,8 @@ export interface SalaryState {
 
 export const DEFAULT_PROFILE: UserProfile = {
   name: '',
-  callSign: 'Pilot',
-  tier: 'LOCAL VAULT • PERSONAL',
+  callSign: 'Personal',
+  tier: 'Personal account',
   monthlyIncomePaise: 0,
   salaryDayOfMonth: 1,
   salaryAccountId: null,
@@ -59,8 +62,9 @@ export const DEFAULT_SECURITY: SecuritySettings = {
 
 export const DEFAULT_EXPERIENCE: ExperienceSettings = {
   hapticsEnabled: true,
-  videoReactionsEnabled: true,
-  threeVaultEnabled: true,
+  videoReactionsEnabled: false,
+  threeVaultEnabled: false,
+  themeMode: 'system',
 };
 
 export const DEFAULT_SALARY_STATE: SalaryState = {

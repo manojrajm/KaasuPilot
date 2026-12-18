@@ -7,9 +7,18 @@ import {
   Text,
   View,
 } from 'react-native';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  HardDriveDownload,
+  Share2,
+  UploadCloud,
+} from 'lucide-react-native';
 
-import { Spacing } from '@/constants/theme';
 import { formatPaise } from '@/domain/money/format';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { excelReportService, MonthlyReportMetadata } from '@/services/excelReportService';
 
 interface MonthlyReportAuditCardProps {
@@ -21,6 +30,7 @@ export function MonthlyReportAuditCard({
   onOpenInstantBackup,
   onOpenRestoreBackup,
 }: MonthlyReportAuditCardProps) {
+  const { palette } = useAppTheme();
   const [months, setMonths] = useState<{ year: number; month: number; label: string }[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -38,7 +48,6 @@ export function MonthlyReportAuditCard({
     }
   }, []);
 
-  // Load available months
   useEffect(() => {
     let active = true;
     excelReportService.getAvailableReportMonths().then((mList) => {
@@ -80,20 +89,21 @@ export function MonthlyReportAuditCard({
 
       if (res.success) {
         Alert.alert(
-          '✅ Saved to Downloads Folder',
-          `Your Excel report has been saved directly to your phone's ${res.folderName} folder:\n\n📄 ${res.filename}\n\nYou can open it directly in Microsoft Excel, Google Sheets, or view it in your phone's Downloads app.`,
+          'Saved to Downloads',
+          `Your Excel report was saved to ${res.folderName}:\n\n${res.filename}`,
           [
             { text: 'Done' },
             {
-              text: 'Open / Share Now',
+              text: 'Share now',
               onPress: () =>
                 excelReportService.shareMonthlyReport(previewMeta.year, previewMeta.month),
             },
           ]
         );
       }
-    } catch (err: any) {
-      Alert.alert('Download Failed', err.message || 'Could not save report to Downloads.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Could not save report.';
+      Alert.alert('Download failed', message);
     } finally {
       setLoading(false);
     }
@@ -104,8 +114,9 @@ export function MonthlyReportAuditCard({
     setLoading(true);
     try {
       await excelReportService.shareMonthlyReport(previewMeta.year, previewMeta.month);
-    } catch (err: any) {
-      Alert.alert('Share Failed', err.message || 'Could not share report.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Could not share report.';
+      Alert.alert('Share failed', message);
     } finally {
       setLoading(false);
     }
@@ -114,424 +125,325 @@ export function MonthlyReportAuditCard({
   const currentSelection = months[selectedIndex];
 
   return (
-    <View style={styles.card}>
-      {/* Header */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerIcon}>📊</Text>
-          <Text style={styles.title}>MONTHLY EXCEL REPORTS & AUDIT</Text>
-        </View>
-        <View style={styles.badgePill}>
-          <Text style={styles.badgeText}>EXCEL (.XLSX) • MULTI-SHEET</Text>
-        </View>
-      </View>
-
-      <Text style={styles.subtitle}>
-        Export a high-fidelity Microsoft Excel (.xlsx) workbook featuring executive KPI metric cards,
-        category statistics, and a detailed ledger with everyday subtotal rows.
+    <View style={styles.sectionBlock}>
+      <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+        Reports & backup
       </Text>
 
-      {/* Month Selector Stepper */}
-      <View style={styles.selectorContainer}>
-        <Pressable
-          onPress={handlePrevMonth}
-          disabled={selectedIndex >= months.length - 1}
-          style={({ pressed }) => [
-            styles.stepperBtn,
-            selectedIndex >= months.length - 1 && styles.stepperDisabled,
-            pressed && styles.stepperPressed,
-          ]}>
-          <Text style={styles.stepperArrow}>◀</Text>
-        </Pressable>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: palette.bgSurface,
+            borderColor: palette.borderHairline,
+            shadowColor: palette.shadowColor,
+          },
+        ]}>
+        {/* Header + Month Stepper */}
+        <View style={styles.topHeader}>
+          <View style={styles.titleRow}>
+            <View style={[styles.iconBox, { backgroundColor: palette.brandSoft }]}>
+              <FileSpreadsheet color={palette.brandPrimary} size={18} strokeWidth={2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>
+                Monthly Excel report
+              </Text>
+              <Text style={[styles.cardSub, { color: palette.textSecondary }]}>
+                Export statements and category summary
+              </Text>
+            </View>
+          </View>
 
-        <View style={styles.monthDisplay}>
-          <Text style={styles.monthLabel}>
-            {currentSelection ? currentSelection.label : 'Loading...'}
-          </Text>
-          <Text style={styles.monthStatus}>
-            {selectedIndex === 0 ? 'CURRENT ACTIVE CYCLE' : 'ARCHIVED CYCLE'}
-          </Text>
+          <View style={[styles.stepperRow, { backgroundColor: palette.bgSubtle }]}>
+            <Pressable
+              onPress={handlePrevMonth}
+              disabled={selectedIndex >= months.length - 1}
+              hitSlop={8}
+              style={[
+                styles.stepBtn,
+                selectedIndex >= months.length - 1 && styles.disabledBtn,
+              ]}>
+              <ChevronLeft color={palette.textPrimary} size={16} strokeWidth={2} />
+            </Pressable>
+
+            <Text style={[styles.monthLabel, { color: palette.textPrimary }]}>
+              {currentSelection ? currentSelection.label : 'Loading...'}
+            </Text>
+
+            <Pressable
+              onPress={handleNextMonth}
+              disabled={selectedIndex <= 0}
+              hitSlop={8}
+              style={[styles.stepBtn, selectedIndex <= 0 && styles.disabledBtn]}>
+              <ChevronRight color={palette.textPrimary} size={16} strokeWidth={2} />
+            </Pressable>
+          </View>
         </View>
 
-        <Pressable
-          onPress={handleNextMonth}
-          disabled={selectedIndex <= 0}
-          style={({ pressed }) => [
-            styles.stepperBtn,
-            selectedIndex <= 0 && styles.stepperDisabled,
-            pressed && styles.stepperPressed,
-          ]}>
-          <Text style={styles.stepperArrow}>▶</Text>
-        </Pressable>
-      </View>
-
-      {/* Telemetry Snapshot for Selected Month */}
-      {loading ? (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator color="#00F0FF" />
-          <Text style={styles.loadingText}>Compiling monthly audit data...</Text>
-        </View>
-      ) : previewMeta ? (
-        <View style={styles.telemetryBox}>
-          <View style={styles.telemetryRow}>
-            <View style={styles.telemetryItem}>
-              <Text style={styles.telemetryLabel}>TOTAL SPENT</Text>
-              <Text style={[styles.telemetryValue, styles.spentColor]}>
+        {/* Preview Summary */}
+        {loading ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="small" color={palette.brandPrimary} />
+            <Text style={[styles.loadingText, { color: palette.textSecondary }]}>
+              Preparing report…
+            </Text>
+          </View>
+        ) : previewMeta ? (
+          <View style={[styles.summaryStrip, { backgroundColor: palette.bgSubtle }]}>
+            <View style={styles.summaryCol}>
+              <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
+                Spent
+              </Text>
+              <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
                 {formatPaise(previewMeta.totalSpentPaise)}
               </Text>
             </View>
-            <View style={styles.telemetryDivider} />
-            <View style={styles.telemetryItem}>
-              <Text style={styles.telemetryLabel}>TOTAL INCOME</Text>
-              <Text style={[styles.telemetryValue, styles.incomeColor]}>
+
+            <View style={[styles.summaryDivider, { backgroundColor: palette.borderHairline }]} />
+
+            <View style={styles.summaryCol}>
+              <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
+                Income
+              </Text>
+              <Text style={[styles.summaryValue, { color: palette.incomePositive }]}>
                 {formatPaise(previewMeta.totalIncomePaise)}
               </Text>
             </View>
-            <View style={styles.telemetryDivider} />
-            <View style={styles.telemetryItem}>
-              <Text style={styles.telemetryLabel}>TRANSACTIONS</Text>
-              <Text style={styles.telemetryValue}>{previewMeta.transactionsCount}</Text>
-            </View>
-          </View>
-          <View style={styles.metaRow}>
-            <Text style={styles.metaText}>
-              📅 {previewMeta.daysWithExpensesCount} days with recorded expenses
-            </Text>
-            <Text style={styles.metaText}>
-              {previewMeta.netSavingsPaise >= 0 ? '🟢 Net Saved: ' : '🔴 Deficit: '}
-              {formatPaise(previewMeta.netSavingsPaise)}
-            </Text>
-          </View>
-        </View>
-      ) : null}
 
-      {/* Action Buttons */}
-      <View style={styles.actionsContainer}>
-        {/* 1. Download Excel Report */}
-        <Pressable
-          onPress={handleDownload}
-          disabled={loading || !previewMeta}
-          style={({ pressed }) => [styles.primaryBtn, pressed && styles.btnPressed]}>
-          <Text style={styles.primaryBtnIcon}>📥</Text>
-          <View style={styles.btnTextWrap}>
-            <Text style={styles.primaryBtnTitle}>DOWNLOAD PRO EXCEL WORKBOOK (.XLSX)</Text>
-            <Text style={styles.primaryBtnSubtitle}>
-              Executive KPI stats, category breakdown & everyday subtotals
-            </Text>
-          </View>
-          <Text style={styles.chevron}>↗</Text>
-        </Pressable>
+            <View style={[styles.summaryDivider, { backgroundColor: palette.borderHairline }]} />
 
-        {/* 2. Share via WhatsApp / Drive / Email */}
-        <Pressable
-          onPress={handleShare}
-          disabled={loading || !previewMeta}
-          style={({ pressed }) => [styles.secondaryBtn, pressed && styles.btnPressed]}>
-          <Text style={styles.secondaryBtnIcon}>📤</Text>
-          <Text style={styles.secondaryBtnText}>Share to WhatsApp / Drive / CA</Text>
-          <Text style={styles.chevronSecondary}>↗</Text>
-        </Pressable>
-
-        {/* 3. On-Demand Instant Encrypted Backup (User Requested) */}
-        <Pressable
-          onPress={onOpenInstantBackup}
-          style={({ pressed }) => [styles.vaultBackupBtn, pressed && styles.btnPressed]}>
-          <Text style={styles.vaultIcon}>🛡️</Text>
-          <View style={styles.btnTextWrap}>
-            <Text style={styles.vaultTitle}>CREATE INSTANT ENCRYPTED BACKUP (.KASUVAULT)</Text>
-            <Text style={styles.vaultSubtitle}>
-              Air-gapped on-demand cold backup secured with Master PIN
-            </Text>
-          </View>
-          <Text style={styles.chevron}>›</Text>
-        </Pressable>
-
-        {/* 4. Restore from Encrypted Backup */}
-        {onOpenRestoreBackup ? (
-          <Pressable
-            onPress={onOpenRestoreBackup}
-            style={({ pressed }) => [styles.vaultRestoreBtn, pressed && styles.btnPressed]}>
-            <Text style={styles.vaultIcon}>📥</Text>
-            <View style={styles.btnTextWrap}>
-              <Text style={styles.vaultRestoreTitle}>RESTORE FROM BACKUP (.KASUVAULT)</Text>
-              <Text style={styles.vaultSubtitle}>
-                Import & recover encrypted ledger on this or new device
+            <View style={styles.summaryCol}>
+              <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
+                Entries
+              </Text>
+              <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
+                {previewMeta.transactionsCount}
               </Text>
             </View>
-            <Text style={[styles.chevron, { color: '#00E676' }]}>›</Text>
-          </Pressable>
+          </View>
         ) : null}
+
+        {/* Action List Rows */}
+        <View style={[styles.actionsList, { borderTopColor: palette.borderHairline }]}>
+          <Pressable
+            onPress={handleDownload}
+            disabled={loading || !previewMeta}
+            style={({ pressed }) => [
+              styles.actionRow,
+              pressed && { backgroundColor: palette.bgSubtle },
+            ]}>
+            <View style={styles.actionLeft}>
+              <Download color={palette.brandPrimary} size={18} strokeWidth={2} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.actionTitle, { color: palette.textPrimary }]}>
+                  Download Excel file (.xlsx)
+                </Text>
+                <Text style={[styles.actionSub, { color: palette.textSecondary }]}>
+                  Save directly to your Downloads folder
+                </Text>
+              </View>
+            </View>
+            <ChevronRight color={palette.textSecondary} size={17} strokeWidth={2} />
+          </Pressable>
+
+          <View style={[styles.rowDivider, { backgroundColor: palette.borderHairline }]} />
+
+          <Pressable
+            onPress={handleShare}
+            disabled={loading || !previewMeta}
+            style={({ pressed }) => [
+              styles.actionRow,
+              pressed && { backgroundColor: palette.bgSubtle },
+            ]}>
+            <View style={styles.actionLeft}>
+              <Share2 color={palette.textPrimary} size={17} strokeWidth={1.9} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.actionTitle, { color: palette.textPrimary }]}>
+                  Share report
+                </Text>
+                <Text style={[styles.actionSub, { color: palette.textSecondary }]}>
+                  Send via WhatsApp, Drive, or Email
+                </Text>
+              </View>
+            </View>
+            <ChevronRight color={palette.textSecondary} size={17} strokeWidth={2} />
+          </Pressable>
+
+          <View style={[styles.rowDivider, { backgroundColor: palette.borderHairline }]} />
+
+          <Pressable
+            onPress={onOpenInstantBackup}
+            style={({ pressed }) => [
+              styles.actionRow,
+              pressed && { backgroundColor: palette.bgSubtle },
+            ]}>
+            <View style={styles.actionLeft}>
+              <HardDriveDownload color={palette.textPrimary} size={17} strokeWidth={1.9} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.actionTitle, { color: palette.textPrimary }]}>
+                  Create encrypted backup
+                </Text>
+                <Text style={[styles.actionSub, { color: palette.textSecondary }]}>
+                  PIN-protected .kasuvault file
+                </Text>
+              </View>
+            </View>
+            <ChevronRight color={palette.textSecondary} size={17} strokeWidth={2} />
+          </Pressable>
+
+          {onOpenRestoreBackup ? (
+            <>
+              <View style={[styles.rowDivider, { backgroundColor: palette.borderHairline }]} />
+              <Pressable
+                onPress={onOpenRestoreBackup}
+                style={({ pressed }) => [
+                  styles.actionRow,
+                  pressed && { backgroundColor: palette.bgSubtle },
+                ]}>
+                <View style={styles.actionLeft}>
+                  <UploadCloud color={palette.incomePositive} size={17} strokeWidth={1.9} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.actionTitle, { color: palette.textPrimary }]}>
+                      Restore from backup
+                    </Text>
+                    <Text style={[styles.actionSub, { color: palette.textSecondary }]}>
+                      Import data from a .kasuvault file
+                    </Text>
+                  </View>
+                </View>
+                <ChevronRight color={palette.textSecondary} size={17} strokeWidth={2} />
+              </Pressable>
+            </>
+          ) : null}
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#0D111A',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: Spacing.four,
-    marginBottom: Spacing.four,
-    overflow: 'hidden',
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  headerTitleWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  sectionBlock: {
     gap: 8,
   },
-  headerIcon: {
-    fontSize: 18,
-  },
-  title: {
+  sectionTitle: {
     fontSize: 13,
-    fontWeight: '800',
-    color: '#00F0FF',
-    letterSpacing: 1.2,
+    fontWeight: '600',
+    paddingHorizontal: 4,
   },
-  badgePill: {
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  card: {
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.25)',
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  badgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#00F0FF',
-    letterSpacing: 0.5,
+  topHeader: {
+    padding: 14,
+    gap: 12,
   },
-  subtitle: {
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  cardSub: {
     fontSize: 12.5,
-    color: '#8A96AD',
-    lineHeight: 18,
-    marginBottom: Spacing.three,
   },
-  selectorContainer: {
+  stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#121724',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    padding: 6,
-    marginBottom: Spacing.three,
+    borderRadius: 12,
+    padding: 5,
   },
-  stepperBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#182030',
+  stepBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  stepperPressed: {
-    opacity: 0.7,
-  },
-  stepperDisabled: {
-    opacity: 0.25,
-  },
-  stepperArrow: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  monthDisplay: {
-    alignItems: 'center',
+  disabledBtn: {
+    opacity: 0.35,
   },
   monthLabel: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
-  },
-  monthStatus: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#00E676',
-    letterSpacing: 0.8,
-    marginTop: 2,
+    fontSize: 14,
+    fontWeight: '600',
   },
   loadingBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 18,
+    gap: 8,
+    paddingBottom: 14,
   },
   loadingText: {
-    fontSize: 12,
-    color: '#65738E',
+    fontSize: 13,
   },
-  telemetryBox: {
-    backgroundColor: '#121724',
+  summaryStrip: {
+    flexDirection: 'row',
+    marginHorizontal: 14,
+    marginBottom: 14,
     borderRadius: 12,
-    padding: 12,
-    marginBottom: Spacing.four,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    paddingVertical: 11,
+    paddingHorizontal: 10,
   },
-  telemetryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
+  summaryCol: {
+    flex: 1,
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 2,
   },
-  telemetryItem: {
-    alignItems: 'center',
-  },
-  telemetryLabel: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    color: '#65738E',
-    letterSpacing: 0.5,
-    marginBottom: 3,
-  },
-  telemetryValue: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  spentColor: {
-    color: '#FF5252',
-  },
-  incomeColor: {
-    color: '#00E676',
-  },
-  telemetryDivider: {
+  summaryDivider: {
     width: 1,
-    height: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  metaRow: {
+  summaryLabel: {
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
+  summaryValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  actionsList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  actionRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
-  metaText: {
-    fontSize: 11,
-    color: '#8A96AD',
-  },
-  actionsContainer: {
-    gap: 10,
-  },
-  primaryBtn: {
+  actionLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    borderWidth: 1.5,
-    borderColor: '#00F0FF',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
     gap: 12,
-  },
-  primaryBtnIcon: {
-    fontSize: 20,
-  },
-  btnTextWrap: {
     flex: 1,
   },
-  primaryBtnTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#00F0FF',
-    letterSpacing: 0.3,
+  actionTitle: {
+    fontSize: 14.5,
+    fontWeight: '600',
   },
-  primaryBtnSubtitle: {
-    fontSize: 10.5,
-    color: '#8A96AD',
-    marginTop: 1,
+  actionSub: {
+    fontSize: 12.5,
   },
-  chevron: {
-    fontSize: 18,
-    color: '#00F0FF',
-    fontWeight: '700',
-  },
-  secondaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#151C2C',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 10,
-  },
-  secondaryBtnIcon: {
-    fontSize: 16,
-  },
-  secondaryBtnText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  chevronSecondary: {
-    fontSize: 16,
-    color: '#65738E',
-  },
-  vaultBackupBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#111722',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 184, 0, 0.35)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 12,
-    marginTop: 2,
-  },
-  vaultIcon: {
-    fontSize: 20,
-  },
-  vaultTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFB800',
-    letterSpacing: 0.2,
-  },
-  vaultSubtitle: {
-    fontSize: 10.5,
-    color: '#8A96AD',
-    marginTop: 1,
-  },
-  btnPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.99 }],
-  },
-  vaultRestoreBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0F181B',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.35)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 12,
-    marginTop: 2,
-  },
-  vaultRestoreTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#00E676',
-    letterSpacing: 0.2,
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 44,
   },
 });

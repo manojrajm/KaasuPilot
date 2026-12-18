@@ -1,9 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { PiggyBank, RefreshCw } from 'lucide-react-native';
 
-import { Spacing } from '@/constants/theme';
 import { formatPaise } from '@/domain/money/format';
 import { Paise } from '@/domain/money/paise';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface SalaryRolloverCardProps {
   previousBalancePaise: Paise;
@@ -16,40 +17,66 @@ export function SalaryRolloverCard({
   onCarryForward,
   onMoveToSavings,
 }: SalaryRolloverCardProps) {
+  const { palette } = useAppTheme();
   const formattedAmount = formatPaise(previousBalancePaise);
 
   return (
-    <View style={styles.card}>
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: palette.bgSurface,
+          borderColor: palette.brandBorder,
+          shadowColor: palette.shadowColor,
+        },
+      ]}>
       <View style={styles.headerRow}>
-        <View style={styles.badgeRow}>
-          <Text style={styles.sparkleIcon}>✨</Text>
-          <Text style={styles.badgeText}>SALARY CYCLE ROLLOVER</Text>
+        <Text style={[styles.kicker, { color: palette.brandPrimary }]}>
+          Previous cycle surplus
+        </Text>
+        <View style={[styles.surplusPill, { backgroundColor: palette.incomeSoft }]}>
+          <Text style={[styles.surplusPillText, { color: palette.incomePositive }]}>
+            Saved
+          </Text>
         </View>
-        <Text style={styles.surplusTag}>SURPLUS DETECTED</Text>
       </View>
 
       <View style={styles.contentBody}>
-        <Text style={styles.title}>
-          Last cycle you had <Text style={styles.amountHighlight}>{formattedAmount}</Text> remaining.
+        <Text style={[styles.title, { color: palette.textPrimary }]}>
+          You have{' '}
+          <Text style={[styles.amountHighlight, { color: palette.incomePositive }]}>
+            {formattedAmount}
+          </Text>{' '}
+          left over from last cycle.
         </Text>
-        <Text style={styles.subtitle}>
-          How would you like to allocate this unused surplus for your financial trajectory?
+        <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+          Add it to this month’s spending budget or set it aside in savings.
         </Text>
       </View>
 
       <View style={styles.actionsRow}>
         <Pressable
           onPress={onCarryForward}
-          style={({ pressed }) => [styles.carryBtn, pressed && styles.btnPressed]}>
-          <Text style={styles.carryBtnIcon}>🔄</Text>
-          <Text style={styles.carryBtnText}>Add to This Month</Text>
+          style={({ pressed }) => [
+            styles.carryBtn,
+            { backgroundColor: palette.bgSubtle },
+            pressed && styles.btnPressed,
+          ]}>
+          <RefreshCw color={palette.textPrimary} size={15} strokeWidth={2} />
+          <Text style={[styles.carryBtnText, { color: palette.textPrimary }]}>
+            Add to budget
+          </Text>
         </Pressable>
 
         <Pressable
           onPress={onMoveToSavings}
-          style={({ pressed }) => [styles.savingsBtn, pressed && styles.btnPressed]}>
-          <Text style={styles.savingsBtnIcon}>🏦</Text>
-          <Text style={styles.savingsBtnText}>Move to Savings</Text>
+          style={({ pressed }) => [
+            styles.savingsBtn,
+            { backgroundColor: palette.brandPrimary },
+            pressed && styles.btnPressed,
+          ]}>
+          <PiggyBank color="#FFFFFF" size={15} strokeWidth={2} />
+          <Text style={styles.savingsBtnText}>Move to savings</Text>
         </Pressable>
       </View>
     </View>
@@ -58,63 +85,53 @@ export function SalaryRolloverCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0D111A',
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 215, 0, 0.35)',
-    padding: Spacing.four,
-    gap: Spacing.three,
-    shadowColor: '#FFD700',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
-    shadowRadius: 18,
-    elevation: 8,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  kicker: {
+    fontSize: 13,
+    fontWeight: '600',
   },
-  sparkleIcon: { fontSize: 13 },
-  badgeText: {
-    color: '#FFD700',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.2,
+  surplusPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
-  surplusTag: {
-    color: '#00E676',
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+  surplusPillText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   contentBody: {
     gap: 4,
   },
   title: {
-    color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     lineHeight: 22,
   },
   amountHighlight: {
-    color: '#00E676',
-    fontWeight: '900',
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   subtitle: {
-    color: '#8A96AD',
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 19,
   },
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 4,
+    marginTop: 2,
   },
   carryBtn: {
     flex: 1,
@@ -122,17 +139,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    borderWidth: 1,
-    borderColor: '#00F0FF',
+    paddingVertical: 12,
     borderRadius: 12,
-    paddingVertical: 10,
   },
-  carryBtnIcon: { fontSize: 13 },
   carryBtnText: {
-    color: '#00F0FF',
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '600',
   },
   savingsBtn: {
     flex: 1,
@@ -140,20 +152,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 230, 118, 0.15)',
-    borderWidth: 1,
-    borderColor: '#00E676',
+    paddingVertical: 12,
     borderRadius: 12,
-    paddingVertical: 10,
   },
-  savingsBtnIcon: { fontSize: 13 },
   savingsBtnText: {
-    color: '#00E676',
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   btnPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.78,
   },
 });

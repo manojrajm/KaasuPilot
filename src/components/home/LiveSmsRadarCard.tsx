@@ -1,8 +1,19 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, Pressable, Platform } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Transaction, Account } from '@/domain/types';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Landmark,
+  Pencil,
+  ShieldCheck,
+  X,
+} from 'lucide-react-native';
+
 import { formatPaise } from '@/domain/money/format';
+import { Account, Transaction } from '@/domain/types';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { useCategories } from '@/hooks/useCategories';
 import { smsIngestionService } from '@/services/smsIngestion';
 
@@ -25,50 +36,50 @@ export function LiveSmsRadarCard({
   onOpenEditModal,
   onOpenFullInbox,
 }: LiveSmsRadarCardProps) {
+  const { palette } = useAppTheme();
   const { expenseCategories, incomeCategories, byId: categoriesById } = useCategories();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
-  // Keep index within bounds if transactions change
-  useEffect(() => {
-    if (currentIndex >= pendingTransactions.length && pendingTransactions.length > 0) {
-      setCurrentIndex(pendingTransactions.length - 1);
-    }
-  }, [pendingTransactions.length, currentIndex]);
-
   const count = pendingTransactions.length;
+  const safeIndex = count > 0 ? Math.min(currentIndex, count - 1) : 0;
 
   const handleSimulate = async () => {
     try {
       if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
       const samples = smsIngestionService.getSampleSms(accounts);
       if (samples.length > 0) {
         await smsIngestionService.ingestSms(samples[0]);
       }
     } catch (err) {
-      console.warn('Simulation trigger error:', err);
+      console.warn('Sample SMS error:', err);
     }
   };
 
-  // -------------------------------------------------------------
-  // IDLE / ALL CAUGHT UP STATE: Sleek Air-Gapped Radar Status Pill
-  // -------------------------------------------------------------
   if (count === 0) {
     return (
-      <Pressable onPress={onOpenFullInbox} style={styles.idleContainer}>
+      <Pressable
+        onPress={onOpenFullInbox}
+        style={({ pressed }) => [
+          styles.idleCard,
+          {
+            backgroundColor: palette.bgSurface,
+            borderColor: palette.borderHairline,
+          },
+          pressed && styles.pressed,
+        ]}>
         <View style={styles.idleLeft}>
-          <View style={styles.idleRadarPing}>
-            <View style={styles.idleRadarDot} />
+          <View style={[styles.idleIconWrap, { backgroundColor: palette.incomeSoft }]}>
+            <ShieldCheck color={palette.incomePositive} size={18} strokeWidth={2} />
           </View>
-          <View style={styles.idleMeta}>
-            <View style={styles.idleBadgeRow}>
-              <Text style={styles.idleBadgeIcon}>🛡️</Text>
-              <Text style={styles.idleBadgeText}>AIR-GAPPED SMS RADAR</Text>
-            </View>
-            <Text style={styles.idleSubtitle}>
-              Listening for bank alerts • 0 pending
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.idleTitle, { color: palette.textPrimary }]}>
+              Bank SMS sync
+            </Text>
+            <Text style={[styles.idleSub, { color: palette.textSecondary }]}>
+              All bank alerts reviewed
             </Text>
           </View>
         </View>
@@ -78,44 +89,38 @@ export function LiveSmsRadarCard({
             e.stopPropagation();
             handleSimulate();
           }}
-          style={styles.simulatePill}>
-          <Text style={styles.simulatePillText}>＋ Simulate</Text>
+          style={[styles.sampleBtn, { backgroundColor: palette.bgSubtle }]}>
+          <Text style={[styles.sampleBtnText, { color: palette.textSecondary }]}>
+            Test SMS
+          </Text>
         </Pressable>
       </Pressable>
     );
   }
 
-  // -------------------------------------------------------------
-  // ACTIVE RADAR: Prominent Pro Cyber Cockpit Card
-  // -------------------------------------------------------------
-  const activeTx = pendingTransactions[currentIndex] || pendingTransactions[0];
+  const activeTx = pendingTransactions[safeIndex] || pendingTransactions[0];
   const isCredit = activeTx.direction === 'credit';
   const account = accountsById[activeTx.accountId];
 
-  // Resolve category emoji & color
   const allCategories = isCredit ? incomeCategories : expenseCategories;
-  const categoryMeta = categoriesById[activeTx.categoryId] || allCategories.find((c) => c.id === activeTx.categoryId);
-  const categoryEmoji = categoryMeta?.emoji || (isCredit ? '💰' : '💳');
+  const categoryMeta =
+    categoriesById[activeTx.categoryId] ||
+    allCategories.find((c) => c.id === activeTx.categoryId);
+  const categoryEmoji = categoryMeta?.emoji || (isCredit ? '₹' : '•');
   const categoryName = categoryMeta?.name || 'Transaction';
-
-  // Check if unmatched bank note exists
   const isUnmatched = activeTx.note?.includes('[UNMATCHED:');
 
   const handleNext = () => {
-    if (currentIndex < count - 1) {
-      if (Platform.OS !== 'web') {
-        Haptics.selectionAsync();
-      }
-      setCurrentIndex((prev) => prev + 1);
+    if (safeIndex < count - 1) {
+      if (Platform.OS !== 'web') Haptics.selectionAsync();
+      setCurrentIndex(safeIndex + 1);
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      if (Platform.OS !== 'web') {
-        Haptics.selectionAsync();
-      }
-      setCurrentIndex((prev) => prev - 1);
+    if (safeIndex > 0) {
+      if (Platform.OS !== 'web') Haptics.selectionAsync();
+      setCurrentIndex(safeIndex - 1);
     }
   };
 
@@ -145,108 +150,165 @@ export function LiveSmsRadarCard({
   };
 
   return (
-    <View style={styles.radarCard}>
-      {/* 1. Header Bar: Pulsing Radar Dot + Title + Paging Controls */}
-      <View style={styles.radarHeader}>
-        <View style={styles.radarHeaderLeft}>
-          <View style={styles.liveRadarPing}>
-            <View style={styles.liveRadarDot} />
-          </View>
-          <Text style={styles.radarTitle}>LIVE BANK RADAR</Text>
-          <View style={styles.pendingBadge}>
-            <Text style={styles.pendingBadgeText}>
-              {count > 1 ? `${currentIndex + 1} of ${count}` : '1 PENDING'}
+    <View
+      style={[
+        styles.reviewCard,
+        {
+          backgroundColor: palette.bgSurface,
+          borderColor: palette.brandBorder,
+          shadowColor: palette.shadowColor,
+        },
+      ]}>
+      {/* Header */}
+      <View style={styles.reviewHeader}>
+        <View style={styles.headerLeft}>
+          <Text style={[styles.reviewTitle, { color: palette.textPrimary }]}>
+            Review bank alert
+          </Text>
+          <View style={[styles.countPill, { backgroundColor: palette.brandSoft }]}>
+            <Text style={[styles.countPillText, { color: palette.brandPrimary }]}>
+              {count > 1 ? `${safeIndex + 1} of ${count}` : '1 new'}
             </Text>
           </View>
         </View>
 
-        <View style={styles.radarHeaderRight}>
+        <View style={styles.headerRight}>
           {count > 1 ? (
-            <View style={styles.stepperContainer}>
+            <View style={styles.stepper}>
               <Pressable
                 onPress={handlePrev}
-                disabled={currentIndex === 0}
-                style={[styles.stepBtn, currentIndex === 0 && styles.stepBtnDisabled]}>
-                <Text style={styles.stepBtnText}>◀</Text>
+                disabled={safeIndex === 0}
+                style={[
+                  styles.stepBtn,
+                  { backgroundColor: palette.bgSubtle },
+                  safeIndex === 0 && styles.disabledBtn,
+                ]}>
+                <ChevronLeft color={palette.textPrimary} size={15} strokeWidth={2} />
               </Pressable>
               <Pressable
                 onPress={handleNext}
-                disabled={currentIndex === count - 1}
-                style={[styles.stepBtn, currentIndex === count - 1 && styles.stepBtnDisabled]}>
-                <Text style={styles.stepBtnText}>▶</Text>
+                disabled={safeIndex === count - 1}
+                style={[
+                  styles.stepBtn,
+                  { backgroundColor: palette.bgSubtle },
+                  safeIndex === count - 1 && styles.disabledBtn,
+                ]}>
+                <ChevronRight color={palette.textPrimary} size={15} strokeWidth={2} />
               </Pressable>
             </View>
           ) : null}
 
-          <Pressable onPress={onOpenFullInbox} style={styles.inboxLink}>
-            <Text style={styles.inboxLinkText}>Inbox ›</Text>
+          <Pressable onPress={onOpenFullInbox} hitSlop={8}>
+            <Text style={[styles.seeAllText, { color: palette.brandPrimary }]}>
+              All SMS ›
+            </Text>
           </Pressable>
         </View>
       </View>
 
-      {/* 2. Account & Timestamp Capsule */}
+      {/* Account Pill */}
       <View style={styles.metaRow}>
-        <View style={[styles.accountPill, isUnmatched && styles.unmatchedPill]}>
-          <Text style={styles.accountPillText}>
-            {isUnmatched ? '⚠️ UNMATCHED CARD' : `${account?.type === 'cash' ? '💵' : '🏦'} ${account?.name ?? 'Bank Account'}${account?.lastFourDigits ? ` ••${account.lastFourDigits}` : ''}`}
-          </Text>
-        </View>
-        <Text style={styles.timeText}>Just Now</Text>
-      </View>
-
-      {/* 3. Merchant & Amount Hero Row */}
-      <View style={styles.heroRow}>
-        <View style={styles.merchantSection}>
-          <View style={styles.categoryIconWrap}>
-            <Text style={styles.categoryEmoji}>{categoryEmoji}</Text>
-          </View>
-          <View style={styles.merchantMeta}>
-            <Text style={styles.merchantName} numberOfLines={1}>
-              {activeTx.merchant || 'Bank Transaction'}
-            </Text>
-            <Text style={styles.categorySub}>{categoryName}</Text>
-          </View>
-        </View>
-
-        <View style={styles.amountSection}>
+        <View
+          style={[
+            styles.accountPill,
+            { backgroundColor: isUnmatched ? palette.cautionSoft : palette.bgSubtle },
+          ]}>
+          <Landmark
+            color={isUnmatched ? palette.cautionAmber : palette.textSecondary}
+            size={12}
+            strokeWidth={2}
+          />
           <Text
             style={[
-              styles.amountText,
-              isCredit ? styles.amountCredit : styles.amountDebit,
+              styles.accountPillText,
+              { color: isUnmatched ? palette.cautionAmber : palette.textSecondary },
             ]}>
-            {isCredit ? '+ ' : '- '}
-            {formatPaise(activeTx.amountPaise)}
+            {isUnmatched
+              ? 'Unmatched account'
+              : `${account?.name ?? 'Bank Account'}${account?.lastFourDigits ? ` ••${account.lastFourDigits}` : ''}`}
           </Text>
         </View>
+        <Text style={[styles.timeText, { color: palette.textMuted }]}>From SMS</Text>
       </View>
 
-      {/* 4. Raw SMS Snippet Capsule */}
+      {/* Merchant & Amount */}
+      <View style={styles.heroRow}>
+        <View style={styles.merchantSection}>
+          <View style={[styles.catIconBox, { backgroundColor: palette.bgSubtle }]}>
+            <Text style={styles.catEmoji}>{categoryEmoji}</Text>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text
+              style={[styles.merchantName, { color: palette.textPrimary }]}
+              numberOfLines={1}>
+              {activeTx.merchant || 'Bank transaction'}
+            </Text>
+            <Text style={[styles.categorySub, { color: palette.textSecondary }]}>
+              {categoryName}
+            </Text>
+          </View>
+        </View>
+
+        <Text
+          style={[
+            styles.amountText,
+            { color: isCredit ? palette.incomePositive : palette.textPrimary },
+          ]}>
+          {isCredit ? '+ ' : '- '}
+          {formatPaise(activeTx.amountPaise)}
+        </Text>
+      </View>
+
+      {/* Raw SMS Excerpt */}
       {activeTx.note ? (
-        <View style={styles.smsSnippetCapsule}>
-          <Text style={styles.smsSnippetText} numberOfLines={2}>
+        <View style={[styles.smsExcerpt, { backgroundColor: palette.bgSubtle }]}>
+          <Text
+            style={[styles.smsExcerptText, { color: palette.textSecondary }]}
+            numberOfLines={2}>
             {activeTx.note.replace(/^\[UNMATCHED:[^\]]+\]\s*/, '')}
           </Text>
         </View>
       ) : null}
 
-      {/* 5. Action Buttons Dock */}
-      <View style={styles.actionDock}>
-        <Pressable onPress={handleDismiss} style={styles.dismissBtn}>
-          <Text style={styles.dismissBtnText}>✕ Dismiss</Text>
+      {/* Actions */}
+      <View style={styles.actionRow}>
+        <Pressable
+          onPress={handleDismiss}
+          style={({ pressed }) => [
+            styles.secondaryBtn,
+            { backgroundColor: palette.bgSubtle },
+            pressed && styles.pressed,
+          ]}>
+          <X color={palette.textSecondary} size={15} strokeWidth={2} />
+          <Text style={[styles.secondaryBtnText, { color: palette.textSecondary }]}>
+            Ignore
+          </Text>
         </Pressable>
 
         <Pressable
           onPress={() => onOpenEditModal?.(activeTx) ?? onOpenFullInbox?.()}
-          style={styles.editBtn}>
-          <Text style={styles.editBtnText}>✏️ Edit</Text>
+          style={({ pressed }) => [
+            styles.secondaryBtn,
+            { backgroundColor: palette.bgSubtle },
+            pressed && styles.pressed,
+          ]}>
+          <Pencil color={palette.textPrimary} size={14} strokeWidth={2} />
+          <Text style={[styles.secondaryBtnText, { color: palette.textPrimary }]}>
+            Edit
+          </Text>
         </Pressable>
 
         <Pressable
           onPress={handle1TapConfirm}
           disabled={confirmingId === activeTx.id}
-          style={[styles.confirmBtn, confirmingId === activeTx.id && styles.confirmBtnActive]}>
+          style={({ pressed }) => [
+            styles.confirmBtn,
+            { backgroundColor: palette.brandPrimary },
+            pressed && styles.pressed,
+          ]}>
+          <Check color="#FFFFFF" size={15} strokeWidth={2.4} />
           <Text style={styles.confirmBtnText}>
-            {confirmingId === activeTx.id ? 'Saving…' : '⚡ 1-Tap Confirm'}
+            {confirmingId === activeTx.id ? 'Saving…' : 'Confirm'}
           </Text>
         </Pressable>
       </View>
@@ -255,22 +317,15 @@ export function LiveSmsRadarCard({
 }
 
 const styles = StyleSheet.create({
-  // Idle State
-  idleContainer: {
+  idleCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0A0E17',
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: 'rgba(0, 240, 255, 0.18)',
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    paddingHorizontal: 16,
-    shadowColor: '#00F0FF',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 2,
+    gap: 12,
   },
   idleLeft: {
     flexDirection: 'row',
@@ -278,315 +333,180 @@ const styles = StyleSheet.create({
     gap: 12,
     flex: 1,
   },
-  idleRadarPing: {
-    width: 20,
-    height: 20,
+  idleIconWrap: {
+    width: 36,
+    height: 36,
     borderRadius: 10,
-    backgroundColor: 'rgba(0, 230, 118, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.35)',
   },
-  idleRadarDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#00E676',
+  idleTitle: {
+    fontSize: 14,
+    fontWeight: '600',
   },
-  idleMeta: {
-    gap: 2,
+  idleSub: {
+    fontSize: 12.5,
   },
-  idleBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  idleBadgeIcon: {
-    fontSize: 12,
-  },
-  idleBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#00F0FF',
-    letterSpacing: 0.8,
-  },
-  idleSubtitle: {
-    fontSize: 11,
-    color: '#7E8B9F',
-    fontWeight: '500',
-  },
-  simulatePill: {
-    backgroundColor: 'rgba(0, 240, 255, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
-    borderRadius: 10,
+  sampleBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
+    borderRadius: 999,
   },
-  simulatePillText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#00F0FF',
+  sampleBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
-
-  // Active Radar Card
-  radarCard: {
-    backgroundColor: '#0E131F',
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: 'rgba(0, 240, 255, 0.35)',
+  reviewCard: {
+    borderRadius: 18,
+    borderWidth: 1,
     padding: 16,
     gap: 12,
-    shadowColor: '#00F0FF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  radarHeader: {
+  reviewHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  radarHeaderLeft: {
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  liveRadarPing: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: 'rgba(0, 240, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#00F0FF',
+  reviewTitle: {
+    fontSize: 15,
+    fontWeight: '600',
   },
-  liveRadarDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#00F0FF',
+  countPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
-  radarTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#00F0FF',
-    letterSpacing: 1.2,
+  countPillText: {
+    fontSize: 11.5,
+    fontWeight: '600',
   },
-  pendingBadge: {
-    backgroundColor: 'rgba(255, 215, 0, 0.18)',
-    borderWidth: 1,
-    borderColor: '#FFD700',
-    borderRadius: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-  },
-  pendingBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#FFD700',
-    letterSpacing: 0.4,
-  },
-  radarHeaderRight: {
+  headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  stepperContainer: {
+  stepper: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 8,
-    padding: 2,
   },
   stepBtn: {
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  stepBtnDisabled: {
-    opacity: 0.3,
+  disabledBtn: {
+    opacity: 0.4,
   },
-  stepBtnText: {
-    color: '#00F0FF',
-    fontSize: 10,
-    fontWeight: '700',
+  seeAllText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
-  inboxLink: {
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-  },
-  inboxLinkText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#8E9BB0',
-  },
-
-  // Meta row
   metaRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
   accountPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  unmatchedPill: {
-    backgroundColor: 'rgba(255, 149, 0, 0.15)',
-    borderColor: 'rgba(255, 149, 0, 0.4)',
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   accountPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#CFD7E6',
-  },
-  timeText: {
-    fontSize: 11,
-    color: '#7E8B9F',
+    fontSize: 12,
     fontWeight: '500',
   },
-
-  // Hero row
+  timeText: {
+    fontSize: 12,
+  },
   heroRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    gap: 12,
   },
   merchantSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     flex: 1,
   },
-  categoryIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0, 240, 255, 0.08)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
+  catIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  categoryEmoji: {
-    fontSize: 22,
-  },
-  merchantMeta: {
-    flex: 1,
-    gap: 2,
+  catEmoji: {
+    fontSize: 18,
   },
   merchantName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
+    fontSize: 15,
+    fontWeight: '600',
   },
   categorySub: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#8E9BB0',
-  },
-  amountSection: {
-    alignItems: 'flex-end',
-    paddingLeft: 8,
+    fontSize: 12.5,
   },
   amountText: {
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 0.3,
+    fontSize: 17,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
-  amountDebit: {
-    color: '#FFFFFF',
-  },
-  amountCredit: {
-    color: '#00E676',
-    textShadowColor: 'rgba(0, 230, 118, 0.5)',
-    textShadowRadius: 8,
-    textShadowOffset: { width: 0, height: 0 },
-  },
-
-  // SMS Snippet
-  smsSnippetCapsule: {
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+  smsExcerpt: {
     borderRadius: 10,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    padding: 10,
   },
-  smsSnippetText: {
-    fontSize: 10.5,
-    color: '#8E9BB0',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    lineHeight: 14,
+  smsExcerptText: {
+    fontSize: 12,
+    lineHeight: 17,
   },
-
-  // Actions Dock
-  actionDock: {
+  actionRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
     marginTop: 2,
   },
-  dismissBtn: {
+  secondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 69, 58, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 69, 58, 0.3)',
   },
-  dismissBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#FF6B6B',
-  },
-  editBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  editBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#CFD7E6',
+  secondaryBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   confirmBtn: {
     flex: 1,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: '#00E676',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#00E676',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  confirmBtnActive: {
-    opacity: 0.7,
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
   },
   confirmBtnText: {
-    fontSize: 12.5,
-    fontWeight: '900',
-    color: '#06130D',
-    letterSpacing: 0.3,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  pressed: {
+    opacity: 0.78,
   },
 });

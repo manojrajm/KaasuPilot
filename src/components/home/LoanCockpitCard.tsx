@@ -1,12 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-} from 'react-native-reanimated';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Check, ChevronRight, Landmark } from 'lucide-react-native';
+
 import { formatPaise } from '@/domain/money/format';
 import { NextEmiInfo } from '@/hooks/useHomeDashboard';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface LoanCockpitCardProps {
   nextEmi: NextEmiInfo;
@@ -21,81 +19,85 @@ export function LoanCockpitCard({
   onViewLoanDetail,
   onViewLoanHealth,
 }: LoanCockpitCardProps) {
-  const payButtonScale = useSharedValue(1);
-
-  const animatedPayBtnStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: payButtonScale.value }],
-  }));
+  const { palette } = useAppTheme();
 
   const progressPercent = Math.min(
     100,
     Math.round((nextEmi.monthsPaid / Math.max(1, nextEmi.totalMonths)) * 100)
   );
 
-  const handlePayPress = () => {
-    payButtonScale.value = withSpring(0.92, {}, () => {
-      payButtonScale.value = withSpring(1);
-    });
-    onPayEmi();
-  };
+  const healthLabel =
+    nextEmi.healthScore >= 80
+      ? 'Great'
+      : nextEmi.healthScore >= 65
+      ? 'Good'
+      : nextEmi.healthScore >= 45
+      ? 'Fair'
+      : 'High';
 
   return (
-    <View style={styles.cardContainer}>
+    <View
+      style={[
+        styles.cardContainer,
+        {
+          backgroundColor: palette.bgSurface,
+          borderColor: palette.borderHairline,
+          shadowColor: palette.shadowColor,
+        },
+      ]}>
       {/* Header */}
       <View style={styles.cardHeader}>
-        <View style={styles.titleWithBadge}>
-          <Text style={styles.sectionTitle}>NEXT EMI & LOAN HEALTH</Text>
-          <View style={styles.activeTag}>
-            <View style={styles.greenPulse} />
-            <Text style={styles.activeTagText}>ACTIVE COCKPIT</Text>
-          </View>
-        </View>
+        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+          Upcoming EMI
+        </Text>
 
-        <Pressable onPress={onViewLoanHealth} style={styles.healthScoreBadge}>
-          <View style={styles.healthCircle}>
-            <Text style={styles.healthScoreNumber}>{nextEmi.healthScore}</Text>
-          </View>
-          <View style={styles.healthTextContainer}>
-            <Text style={styles.healthLabel}>LOAN HEALTH</Text>
-            <Text style={styles.healthStatus}>
-              {nextEmi.healthScore >= 80
-                ? 'Optimal'
-                : nextEmi.healthScore >= 65
-                ? 'Good'
-                : nextEmi.healthScore >= 45
-                ? 'Elevated'
-                : 'Critical'}{' '}
-              ({nextEmi.healthScore}/100) ›
-            </Text>
-          </View>
+        <Pressable
+          onPress={onViewLoanHealth}
+          style={[styles.healthPill, { backgroundColor: palette.brandSoft }]}>
+          <Text style={[styles.healthPillText, { color: palette.brandPrimary }]}>
+            Loan health: {healthLabel} ({nextEmi.healthScore}/100)
+          </Text>
+          <ChevronRight color={palette.brandPrimary} size={13} strokeWidth={2.2} />
         </Pressable>
       </View>
 
-      {/* Main Loan Details Row */}
-      <Pressable onPress={onViewLoanDetail} style={styles.loanInfoBox}>
+      {/* Loan Summary Row */}
+      <Pressable onPress={onViewLoanDetail} style={styles.loanInfoRow}>
         <View style={styles.loanMetaLeft}>
-          <View style={styles.carIconBox}>
-            <Text style={styles.carIconText}>🚗</Text>
+          <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+            <Landmark color={palette.textPrimary} size={19} strokeWidth={1.85} />
           </View>
-          <View>
-            <Text style={styles.loanNameText}>{nextEmi.loanName}</Text>
-            <Text style={styles.lenderText}>{nextEmi.lender} • Auto Debit</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[styles.loanNameText, { color: palette.textPrimary }]} numberOfLines={1}>
+              {nextEmi.loanName}
+            </Text>
+            <Text style={[styles.lenderText, { color: palette.textSecondary }]} numberOfLines={1}>
+              {nextEmi.lender} • Auto-debit
+            </Text>
           </View>
         </View>
 
         <View style={styles.loanAmountRight}>
-          <Text style={styles.emiAmount}>{formatPaise(nextEmi.emiPaise)}</Text>
+          <Text style={[styles.emiAmount, { color: palette.textPrimary }]}>
+            {formatPaise(nextEmi.emiPaise)}
+          </Text>
           <View
             style={[
               styles.dueBadge,
-              nextEmi.isPaid && styles.paidBadge,
+              {
+                backgroundColor: nextEmi.isPaid ? palette.incomeSoft : palette.cautionSoft,
+              },
             ]}>
             <Text
               style={[
                 styles.dueBadgeText,
-                nextEmi.isPaid && styles.paidBadgeText,
+                {
+                  color: nextEmi.isPaid ? palette.incomePositive : palette.cautionAmber,
+                },
               ]}>
-              {nextEmi.isPaid ? '✓ PAID' : `Due ${nextEmi.dueDate} (${nextEmi.daysRemaining}d)`}
+              {nextEmi.isPaid
+                ? 'Paid'
+                : `Due ${nextEmi.dueDate} (${nextEmi.daysRemaining}d)`}
             </Text>
           </View>
         </View>
@@ -104,40 +106,52 @@ export function LoanCockpitCard({
       {/* Tenure Progress Bar */}
       <View style={styles.progressContainer}>
         <View style={styles.progressLabelsRow}>
-          <Text style={styles.progressLabelText}>
-            Tenure: {nextEmi.monthsPaid} of {nextEmi.totalMonths} months
+          <Text style={[styles.progressLabelText, { color: palette.textSecondary }]}>
+            {nextEmi.monthsPaid} of {nextEmi.totalMonths} EMIs paid
           </Text>
-          <Text style={styles.progressPercentageText}>{progressPercent}%</Text>
+          <Text style={[styles.progressPercentageText, { color: palette.textPrimary }]}>
+            {progressPercent}%
+          </Text>
         </View>
-        <View style={styles.progressBarTrack}>
+        <View style={[styles.progressBarTrack, { backgroundColor: palette.bgSubtle }]}>
           <View
             style={[
               styles.progressBarFill,
-              { width: `${progressPercent}%` },
+              { width: `${progressPercent}%`, backgroundColor: palette.brandPrimary },
             ]}
           />
         </View>
       </View>
 
-      {/* Action Footer */}
-      <View style={styles.actionsFooter}>
-        <Pressable onPress={onViewLoanDetail} style={styles.secondaryActionBtn}>
-          <Text style={styles.secondaryActionText}>Schedule & Prepay ›</Text>
+      {/* Actions */}
+      <View style={[styles.actionsFooter, { borderTopColor: palette.borderHairline }]}>
+        <Pressable onPress={onViewLoanDetail} hitSlop={8}>
+          <Text style={[styles.secondaryActionText, { color: palette.brandPrimary }]}>
+            Schedule & prepay ›
+          </Text>
         </Pressable>
 
-        <Animated.View style={animatedPayBtnStyle}>
-          <Pressable
-            disabled={nextEmi.isPaid}
-            onPress={handlePayPress}
+        <Pressable
+          disabled={nextEmi.isPaid}
+          onPress={onPayEmi}
+          style={({ pressed }) => [
+            styles.payButton,
+            {
+              backgroundColor: nextEmi.isPaid ? palette.bgSubtle : palette.brandPrimary,
+            },
+            pressed && !nextEmi.isPaid && styles.pressed,
+          ]}>
+          {nextEmi.isPaid ? (
+            <Check color={palette.incomePositive} size={14} strokeWidth={2.5} />
+          ) : null}
+          <Text
             style={[
-              styles.payButton,
-              nextEmi.isPaid && styles.payButtonDisabled,
+              styles.payButtonText,
+              { color: nextEmi.isPaid ? palette.incomePositive : '#FFFFFF' },
             ]}>
-            <Text style={styles.payButtonText}>
-              {nextEmi.isPaid ? '✓ Marked as Paid' : '⚡ Mark Paid'}
-            </Text>
-          </Pressable>
-        </Animated.View>
+            {nextEmi.isPaid ? 'Paid' : 'Mark paid'}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -145,152 +159,79 @@ export function LoanCockpitCard({
 
 const styles = StyleSheet.create({
   cardContainer: {
-    backgroundColor: '#0D111A',
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 6,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
     gap: 14,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  titleWithBadge: {
-    gap: 4,
-  },
   sectionTitle: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#65738E',
-    letterSpacing: 1.2,
+    fontSize: 13.5,
+    fontWeight: '600',
   },
-  activeTag: {
+  healthPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-  },
-  greenPulse: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#00E676',
-  },
-  activeTagText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#00E676',
-    letterSpacing: 0.8,
-  },
-  healthScoreBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(0, 240, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.2)',
+    gap: 3,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  healthCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(0, 240, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  healthScoreNumber: {
+  healthPillText: {
     fontSize: 12,
-    fontWeight: '800',
-    color: '#00F0FF',
+    fontWeight: '600',
   },
-  healthTextContainer: {
-    gap: 1,
-  },
-  healthLabel: {
-    fontSize: 8.5,
-    fontWeight: '700',
-    color: '#8E9BB0',
-    letterSpacing: 0.8,
-  },
-  healthStatus: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#00F0FF',
-  },
-  loanInfoBox: {
+  loanInfoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    gap: 12,
   },
   loanMetaLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    flex: 1,
   },
-  carIconBox: {
+  iconBox: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  carIconText: {
-    fontSize: 20,
-  },
   loanNameText: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontWeight: '600',
   },
   lenderText: {
-    fontSize: 11.5,
-    color: '#8E9BB0',
-    marginTop: 2,
+    fontSize: 12.5,
   },
   loanAmountRight: {
     alignItems: 'flex-end',
-    gap: 3,
+    gap: 4,
   },
   emiAmount: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   dueBadge: {
-    backgroundColor: 'rgba(255, 179, 0, 0.12)',
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 179, 0, 0.3)',
-  },
-  paidBadge: {
-    backgroundColor: 'rgba(0, 230, 118, 0.12)',
-    borderColor: 'rgba(0, 230, 118, 0.3)',
+    paddingVertical: 3,
+    borderRadius: 999,
   },
   dueBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#FFB300',
-    letterSpacing: 0.5,
-  },
-  paidBadgeText: {
-    color: '#00E676',
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   progressContainer: {
     gap: 6,
@@ -298,58 +239,50 @@ const styles = StyleSheet.create({
   progressLabelsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
   progressLabelText: {
-    fontSize: 11,
-    color: '#8E9BB0',
+    fontSize: 12.5,
     fontWeight: '500',
   },
   progressPercentageText: {
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#00F0FF',
+    fontVariant: ['tabular-nums'],
   },
   progressBarTrack: {
     height: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 3,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#00F0FF',
     borderRadius: 3,
   },
   actionsFooter: {
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 4,
-  },
-  secondaryActionBtn: {
-    paddingVertical: 6,
   },
   secondaryActionText: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '600',
-    color: '#00F0FF',
   },
   payButton: {
-    backgroundColor: 'rgba(0, 240, 255, 0.14)',
-    borderWidth: 1,
-    borderColor: '#00F0FF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 12,
-  },
-  payButtonDisabled: {
-    backgroundColor: 'rgba(0, 230, 118, 0.1)',
-    borderColor: 'rgba(0, 230, 118, 0.4)',
+    borderRadius: 10,
   },
   payButtonText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: 0.3,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  pressed: {
+    opacity: 0.8,
   },
 });

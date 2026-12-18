@@ -1,6 +1,9 @@
 import React from 'react';
-import { StyleSheet, Text, View, Pressable, Switch } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Bell, ChevronRight, EyeOff, ShieldCheck, Timer } from 'lucide-react-native';
+
 import { SecuritySettings } from '@/domain/profile/types';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface SecurityVaultCardProps {
   security: SecuritySettings;
@@ -17,80 +20,105 @@ export function SecurityVaultCard({
   onSetAutoLock,
   onOpenNotifications,
 }: SecurityVaultCardProps) {
-  return (
-    <View style={styles.card}>
-      <View style={styles.headerRow}>
-        <View style={styles.titleWithPulse}>
-          <View style={styles.pulseDot} />
-          <Text style={styles.sectionTitle}>SECURITY & VAULT PRIVACY</Text>
-        </View>
-        <Text style={styles.vaultActiveText}>HARDWARE ENCRYPTED</Text>
-      </View>
+  const { palette } = useAppTheme();
 
-      <View style={styles.settingsList}>
-        {/* Toggle 1: Biometric Lock */}
-        <View style={styles.settingRow}>
-          <View style={styles.settingLeft}>
-            <Text style={styles.settingIcon}>🛡️</Text>
-            <View>
-              <Text style={styles.settingLabel}>BIOMETRIC APP LOCK</Text>
-              <Text style={styles.settingSub}>Require FaceID or Fingerprint</Text>
+  return (
+    <View style={styles.sectionBlock}>
+      <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+        Privacy & security
+      </Text>
+
+      <View
+        style={[
+          styles.groupedCard,
+          {
+            backgroundColor: palette.bgSurface,
+            borderColor: palette.borderHairline,
+            shadowColor: palette.shadowColor,
+          },
+        ]}>
+        {/* Biometric App Lock */}
+        <View style={styles.row}>
+          <View style={styles.rowLeft}>
+            <View style={[styles.iconBox, { backgroundColor: palette.brandSoft }]}>
+              <ShieldCheck color={palette.brandPrimary} size={18} strokeWidth={2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                App lock
+              </Text>
+              <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                Require Face ID, fingerprint, or PIN
+              </Text>
             </View>
           </View>
           <Switch
             value={security.biometricLockEnabled}
             onValueChange={onToggleBiometric}
-            trackColor={{ false: '#161B26', true: 'rgba(0, 230, 118, 0.4)' }}
-            thumbColor={security.biometricLockEnabled ? '#00E676' : '#65738E'}
+            trackColor={{ false: palette.bgSubtle, true: palette.brandBorder }}
+            thumbColor={security.biometricLockEnabled ? palette.brandPrimary : palette.textMuted}
           />
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: palette.borderHairline }]} />
 
-        {/* Toggle 2: Privacy Shield Curtain */}
-        <View style={styles.settingRow}>
-          <View style={styles.settingLeft}>
-            <Text style={styles.settingIcon}>👁️</Text>
-            <View>
-              <Text style={styles.settingLabel}>APP SWITCHER SHIELD</Text>
-              <Text style={styles.settingSub}>Blur balances in background apps</Text>
+        {/* Privacy Curtain */}
+        <View style={styles.row}>
+          <View style={styles.rowLeft}>
+            <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+              <EyeOff color={palette.textPrimary} size={17} strokeWidth={1.9} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                Hide balances in app switcher
+              </Text>
+              <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                Blurs screen when switching apps
+              </Text>
             </View>
           </View>
           <Switch
             value={security.privacyCurtainEnabled}
             onValueChange={onTogglePrivacyCurtain}
-            trackColor={{ false: '#161B26', true: 'rgba(0, 240, 255, 0.4)' }}
-            thumbColor={security.privacyCurtainEnabled ? '#00F0FF' : '#65738E'}
+            trackColor={{ false: palette.bgSubtle, true: palette.brandBorder }}
+            thumbColor={security.privacyCurtainEnabled ? palette.brandPrimary : palette.textMuted}
           />
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: palette.borderHairline }]} />
 
-        {/* Setting 3: Auto-Lock Duration */}
-        <View style={styles.settingCol}>
-          <View style={styles.settingLeft}>
-            <Text style={styles.settingIcon}>⏱️</Text>
-            <View>
-              <Text style={styles.settingLabel}>AUTO-LOCK INTERVAL</Text>
-              <Text style={styles.settingSub}>Lock vault after inactivity</Text>
+        {/* Auto-lock Timer */}
+        <View style={styles.colRow}>
+          <View style={styles.rowLeft}>
+            <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+              <Timer color={palette.textPrimary} size={17} strokeWidth={1.9} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                Auto-lock timer
+              </Text>
+              <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                Lock after inactivity
+              </Text>
             </View>
           </View>
 
-          <View style={styles.durationSelector}>
+          <View style={[styles.durationBar, { backgroundColor: palette.bgSubtle }]}>
             {(['immediate', '1m', '5m'] as const).map((dur) => {
               const isSelected = security.autoLockDuration === dur;
-              const label = dur === 'immediate' ? 'Immediate' : dur === '1m' ? '1 Min' : '5 Mins';
+              const label = dur === 'immediate' ? 'Instant' : dur === '1m' ? '1 min' : '5 mins';
               return (
                 <Pressable
                   key={dur}
                   onPress={() => onSetAutoLock(dur)}
                   style={[
                     styles.durPill,
-                    isSelected && styles.durPillSelected,
+                    isSelected && { backgroundColor: palette.bgSurface },
                   ]}>
                   <Text
                     style={[
                       styles.durText,
+                      { color: isSelected ? palette.textPrimary : palette.textSecondary },
                       isSelected && styles.durTextSelected,
                     ]}>
                     {label}
@@ -101,159 +129,107 @@ export function SecurityVaultCard({
           </View>
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: palette.borderHairline }]} />
 
-        {/* Setting 4: Native EMI Push Notifications */}
+        {/* EMI Notifications */}
         <Pressable
           onPress={onOpenNotifications}
-          style={({ pressed }) => [styles.settingRow, pressed && styles.rowPressed]}>
-          <View style={styles.settingLeft}>
-            <Text style={styles.settingIcon}>🔔</Text>
-            <View>
-              <Text style={styles.settingLabel}>NATIVE EMI NOTIFICATIONS</Text>
-              <Text style={styles.settingSub}>3-tier scheduled alarms & lockscreen alerts</Text>
+          style={({ pressed }) => [
+            styles.row,
+            pressed && { backgroundColor: palette.bgSubtle },
+          ]}>
+          <View style={styles.rowLeft}>
+            <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+              <Bell color={palette.textPrimary} size={17} strokeWidth={1.9} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                EMI & payment reminders
+              </Text>
+              <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                Due date alerts on your phone
+              </Text>
             </View>
           </View>
-          <Text style={styles.chevron}>›</Text>
+          <ChevronRight color={palette.textSecondary} size={18} strokeWidth={2} />
         </Pressable>
-      </View>
-
-      {/* Hardware Encryption Seal */}
-      <View style={styles.sealBox}>
-        <Text style={styles.sealText}>
-          🔒 AES-256-GCM LOCAL HARDWARE ENCRYPTION • 0 BYTES CLOUD
-        </Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#0D111A',
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 2,
-  },
-  titleWithPulse: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  pulseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#00E676',
+  sectionBlock: {
+    gap: 8,
   },
   sectionTitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 1.2,
+    fontSize: 13,
+    fontWeight: '600',
+    paddingHorizontal: 4,
   },
-  vaultActiveText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#00E676',
-    letterSpacing: 0.6,
-  },
-  settingsList: {
-    backgroundColor: '#07090E',
-    borderRadius: 16,
-    padding: 14,
+  groupedCard: {
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  settingRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 12,
   },
-  settingCol: {
-    paddingVertical: 6,
+  colRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 13,
     gap: 10,
   },
-  settingLeft: {
+  rowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    flex: 1,
   },
-  settingIcon: {
-    fontSize: 18,
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  settingLabel: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 0.6,
+  rowTitle: {
+    fontSize: 14.5,
+    fontWeight: '600',
   },
-  settingSub: {
-    fontSize: 9,
-    color: '#65738E',
-    marginTop: 1,
+  rowSub: {
+    fontSize: 12.5,
   },
-  divider: {
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    marginVertical: 4,
-  },
-  durationSelector: {
+  durationBar: {
     flexDirection: 'row',
-    gap: 8,
-    paddingLeft: 28,
+    borderRadius: 10,
+    padding: 3,
+    gap: 4,
   },
   durPill: {
     flex: 1,
     paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 8,
     alignItems: 'center',
-  },
-  durPillSelected: {
-    backgroundColor: 'rgba(0, 240, 255, 0.15)',
-    borderColor: '#00F0FF',
   },
   durText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#8E9BB0',
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   durTextSelected: {
-    color: '#00F0FF',
-    fontWeight: '800',
+    fontWeight: '600',
   },
-  sealBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-    borderRadius: 10,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.04)',
-  },
-  sealText: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 0.8,
-  },
-  rowPressed: {
-    opacity: 0.7,
-  },
-  chevron: {
-    color: '#00F0FF',
-    fontSize: 18,
-    fontWeight: '700',
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 62,
   },
 });

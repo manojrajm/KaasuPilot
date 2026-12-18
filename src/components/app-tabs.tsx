@@ -2,16 +2,19 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
 import { FloatingNavBar } from '@/components/nav/FloatingNavBar';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 export default function AppTabs() {
+  const { palette } = useAppTheme();
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: palette.bgCanvas }]}>
       <Stack
         screenOptions={{
           headerShown: false,
           animation: 'slide_from_right',
-          animationDuration: 260,
-          contentStyle: { backgroundColor: '#07090E' },
+          animationDuration: 240,
+          contentStyle: { backgroundColor: palette.bgCanvas },
         }}>
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
         <Stack.Screen
@@ -39,7 +42,6 @@ export default function AppTabs() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#07090E',
     position: 'relative',
   },
 });

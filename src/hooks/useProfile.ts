@@ -7,6 +7,7 @@ import {
   DEFAULT_SECURITY,
   ExperienceSettings,
   SecuritySettings,
+  ThemePreference,
   UserProfile,
 } from '@/domain/profile/types';
 import { Account } from '@/domain/types';
@@ -111,6 +112,11 @@ export function useProfile() {
     setExperience(updated);
   }, [experience.threeVaultEnabled]);
 
+  const setThemeMode = useCallback(async (themeMode: ThemePreference) => {
+    const updated = await profileRepo.updateExperienceSettings({ themeMode });
+    setExperience(updated);
+  }, []);
+
   const exportBackup = useCallback(async () => {
     return await profileRepo.exportEncryptedBackup();
   }, []);
@@ -136,6 +142,7 @@ export function useProfile() {
     toggleHaptics,
     toggleVideoReactions,
     toggleThreeVault,
+    setThemeMode,
     exportBackup,
     exportCsv,
     factoryReset,

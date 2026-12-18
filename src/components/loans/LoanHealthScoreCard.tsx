@@ -1,101 +1,127 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Lightbulb } from 'lucide-react-native';
+
 import { LoanHealthBreakdown } from '@/domain/loans/loanHealth';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface LoanHealthScoreCardProps {
   health: LoanHealthBreakdown;
 }
 
-export function LoanHealthScoreCard({ health }: LoanHealthBreakdownProps) {
-  return (
-    <View style={[styles.card, { borderColor: `${health.tierColor}40` }]}>
-      {/* Top Header */}
-      <View style={styles.topRow}>
-        <View style={styles.titleWithPulse}>
-          <View style={[styles.pulseDot, { backgroundColor: health.tierColor }]} />
-          <Text style={styles.cardTitle}>LOAN HEALTH SCORE</Text>
-        </View>
+export function LoanHealthScoreCard({ health }: LoanHealthScoreCardProps) {
+  const { palette } = useAppTheme();
 
-        <View
-          style={[
-            styles.tierPill,
-            {
-              backgroundColor: `${health.tierColor}18`,
-              borderColor: health.tierColor,
-            },
-          ]}>
-          <Text style={[styles.tierText, { color: health.tierColor }]}>
-            {health.tier}
-          </Text>
+  const badgeColor =
+    health.score >= 75
+      ? palette.incomePositive
+      : health.score >= 50
+      ? palette.cautionAmber
+      : palette.alertCrimson;
+
+  const badgeSoft =
+    health.score >= 75
+      ? palette.incomeSoft
+      : health.score >= 50
+      ? palette.cautionSoft
+      : palette.alertSoft;
+
+  return (
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: palette.bgSurface,
+          borderColor: palette.borderHairline,
+          shadowColor: palette.shadowColor,
+        },
+      ]}>
+      <View style={styles.topRow}>
+        <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>
+          Loan health score
+        </Text>
+        <View style={[styles.tierPill, { backgroundColor: badgeSoft }]}>
+          <Text style={[styles.tierText, { color: badgeColor }]}>{health.tier}</Text>
         </View>
       </View>
 
-      {/* Hero Score Display */}
       <View style={styles.heroRow}>
         <View style={styles.scoreNumberCol}>
-          <Text style={[styles.scoreValue, { color: health.tierColor }]}>
-            {health.score}
-          </Text>
-          <Text style={styles.scoreMax}>/ 100</Text>
+          <Text style={[styles.scoreValue, { color: badgeColor }]}>{health.score}</Text>
+          <Text style={[styles.scoreMax, { color: palette.textSecondary }]}>/ 100</Text>
         </View>
 
-        <View style={styles.scoreBarTrack}>
+        <View style={[styles.scoreBarTrack, { backgroundColor: palette.bgSubtle }]}>
           <View
             style={[
               styles.scoreBarFill,
               {
                 width: `${health.score}%`,
-                backgroundColor: health.tierColor,
+                backgroundColor: badgeColor,
               },
             ]}
           />
         </View>
       </View>
 
-      {/* Telemetry Breakdown Grid */}
-      <View style={styles.metricsGrid}>
+      <View style={[styles.metricsGrid, { borderTopColor: palette.borderHairline }]}>
         <View style={styles.metricCell}>
-          <Text style={styles.cellLabel}>DTI RATIO</Text>
+          <Text style={[styles.cellLabel, { color: palette.textSecondary }]}>
+            EMI-to-income
+          </Text>
           <Text
             style={[
               styles.cellValue,
-              { color: health.dtiPercent <= 35 ? '#00E676' : '#FFB800' },
+              {
+                color:
+                  health.dtiPercent <= 35
+                    ? palette.incomePositive
+                    : palette.cautionAmber,
+              },
             ]}>
             {health.dtiPercent}%
           </Text>
-          <Text style={styles.cellSub}>Ideal ≤ 30%</Text>
+          <Text style={[styles.cellSub, { color: palette.textMuted }]}>Ideal ≤ 30%</Text>
         </View>
 
-        <View style={styles.cellDivider} />
+        <View style={[styles.cellDivider, { backgroundColor: palette.borderHairline }]} />
 
         <View style={styles.metricCell}>
-          <Text style={styles.cellLabel}>EMI BUFFER</Text>
+          <Text style={[styles.cellLabel, { color: palette.textSecondary }]}>
+            EMI buffer
+          </Text>
           <Text
             style={[
               styles.cellValue,
-              { color: health.emergencyBufferMonths >= 3 ? '#00E676' : '#FF6B6B' },
+              {
+                color:
+                  health.emergencyBufferMonths >= 3
+                    ? palette.incomePositive
+                    : palette.alertCrimson,
+              },
             ]}>
             {health.emergencyBufferMonths}m
           </Text>
-          <Text style={styles.cellSub}>Liquid reserve</Text>
+          <Text style={[styles.cellSub, { color: palette.textMuted }]}>Liquid cushion</Text>
         </View>
 
-        <View style={styles.cellDivider} />
+        <View style={[styles.cellDivider, { backgroundColor: palette.borderHairline }]} />
 
         <View style={styles.metricCell}>
-          <Text style={styles.cellLabel}>DISCIPLINE</Text>
-          <Text style={[styles.cellValue, { color: '#00F0FF' }]}>
+          <Text style={[styles.cellLabel, { color: palette.textSecondary }]}>
+            Track record
+          </Text>
+          <Text style={[styles.cellValue, { color: palette.brandPrimary }]}>
             {health.disciplineScore}/15
           </Text>
-          <Text style={styles.cellSub}>Repayment streak</Text>
+          <Text style={[styles.cellSub, { color: palette.textMuted }]}>On-time streak</Text>
         </View>
       </View>
 
-      {/* Recommendations */}
       {health.recommendations.length > 0 ? (
-        <View style={styles.recBox}>
-          <Text style={styles.recIcon}>💡</Text>
-          <Text style={styles.recText} numberOfLines={2}>
+        <View style={[styles.recBox, { backgroundColor: palette.bgSubtle }]}>
+          <Lightbulb color={palette.brandPrimary} size={16} strokeWidth={2} />
+          <Text style={[styles.recText, { color: palette.textSecondary }]} numberOfLines={2}>
             {health.recommendations[0]}
           </Text>
         </View>
@@ -104,86 +130,69 @@ export function LoanHealthScoreCard({ health }: LoanHealthBreakdownProps) {
   );
 }
 
-type LoanHealthBreakdownProps = LoanHealthScoreCardProps;
-
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0D111A',
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1.5,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
     gap: 14,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  titleWithPulse: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  pulseDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
   cardTitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 1.2,
+    fontSize: 15,
+    fontWeight: '700',
   },
   tierPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   tierText: {
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: '600',
   },
   heroRow: {
-    gap: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
   scoreNumberCol: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 4,
+    gap: 3,
   },
   scoreValue: {
-    fontSize: 34,
-    fontWeight: '900',
-    letterSpacing: -1,
+    fontSize: 30,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   scoreMax: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#65738E',
+    fontWeight: '500',
   },
   scoreBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
     overflow: 'hidden',
   },
   scoreBarFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 4,
   },
   metricsGrid: {
     flexDirection: 'row',
-    backgroundColor: '#07090E',
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   metricCell: {
     flex: 1,
@@ -192,41 +201,30 @@ const styles = StyleSheet.create({
   },
   cellDivider: {
     width: 1,
-    height: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    height: 36,
   },
   cellLabel: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: '500',
   },
   cellValue: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   cellSub: {
-    fontSize: 9,
-    color: '#8E9BB0',
+    fontSize: 11,
   },
   recBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(255, 184, 0, 0.08)',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 184, 0, 0.2)',
-  },
-  recIcon: {
-    fontSize: 13,
+    borderRadius: 12,
+    padding: 11,
   },
   recText: {
     flex: 1,
-    fontSize: 11,
-    color: '#FFB800',
-    lineHeight: 15,
+    fontSize: 12.5,
+    lineHeight: 17,
   },
 });

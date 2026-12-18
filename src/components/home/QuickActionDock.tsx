@@ -1,5 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Camera, MessageSquareText, Mic, Plus } from 'lucide-react-native';
+
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface QuickActionDockProps {
   onPressAddManual?: () => void;
@@ -18,41 +21,66 @@ export function QuickActionDock({
   onPressReplayVideo,
   smsPendingCount = 0,
 }: QuickActionDockProps) {
+  const { palette } = useAppTheme();
+
   return (
-    <View style={styles.dockContainer}>
-      <Pressable onPress={onPressAddManual} style={styles.actionBtn}>
-        <View style={styles.iconCircle}>
-          <Text style={styles.iconText}>➕</Text>
+    <View
+      style={[
+        styles.dockContainer,
+        {
+          backgroundColor: palette.bgSurface,
+          borderColor: palette.borderHairline,
+          shadowColor: palette.shadowColor,
+        },
+      ]}>
+      <Pressable
+        onPress={onPressAddManual}
+        style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}>
+        <View style={[styles.iconCircle, { backgroundColor: palette.brandSoft }]}>
+          <Plus color={palette.brandPrimary} size={20} strokeWidth={2.2} />
         </View>
-        <Text style={styles.actionLabel}>Add Txn</Text>
+        <Text style={[styles.actionLabel, { color: palette.textPrimary }]}>Add</Text>
       </Pressable>
 
-      <Pressable onPress={onPressVoice} style={styles.actionBtn}>
-        <View style={[styles.iconCircle, styles.voiceCircle]}>
-          <Text style={styles.iconText}>🎙️</Text>
+      <Pressable
+        onPress={onPressVoice}
+        style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}>
+        <View style={[styles.iconCircle, { backgroundColor: palette.bgSubtle }]}>
+          <Mic color={palette.textPrimary} size={19} strokeWidth={1.85} />
         </View>
-        <Text style={[styles.actionLabel, { color: '#00F0FF' }]}>Voice NLU</Text>
+        <Text style={[styles.actionLabel, { color: palette.textPrimary }]}>Voice</Text>
       </Pressable>
 
-      <Pressable onPress={onPressScan} style={styles.actionBtn}>
-        <View style={styles.iconCircle}>
-          <Text style={styles.iconText}>📷</Text>
+      <Pressable
+        onPress={onPressScan}
+        style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}>
+        <View style={[styles.iconCircle, { backgroundColor: palette.bgSubtle }]}>
+          <Camera color={palette.textPrimary} size={19} strokeWidth={1.85} />
         </View>
-        <Text style={styles.actionLabel}>Scan OCR</Text>
+        <Text style={[styles.actionLabel, { color: palette.textPrimary }]}>Scan bill</Text>
       </Pressable>
 
-      <Pressable onPress={onPressSms ?? onPressReplayVideo} style={styles.actionBtn}>
-        <View style={[styles.iconCircle, styles.smsCircle]}>
-          <Text style={styles.iconText}>📬</Text>
+      <Pressable
+        onPress={onPressSms ?? onPressReplayVideo}
+        style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}>
+        <View style={[styles.iconCircle, { backgroundColor: palette.bgSubtle }]}>
+          <MessageSquareText color={palette.textPrimary} size={19} strokeWidth={1.85} />
           {smsPendingCount > 0 ? (
-            <View style={styles.badge}>
+            <View
+              style={[
+                styles.badge,
+                {
+                  backgroundColor: palette.brandPrimary,
+                  borderColor: palette.bgSurface,
+                },
+              ]}>
               <Text style={styles.badgeText}>
                 {smsPendingCount > 9 ? '9+' : smsPendingCount}
               </Text>
             </View>
           ) : null}
         </View>
-        <Text style={[styles.actionLabel, { color: '#00F0FF' }]}>SMS Inbox</Text>
+        <Text style={[styles.actionLabel, { color: palette.textPrimary }]}>Bank SMS</Text>
       </Pressable>
     </View>
   );
@@ -62,49 +90,36 @@ const styles = StyleSheet.create({
   dockContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: '#0F131C',
-    borderRadius: 20,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 4,
+    borderRadius: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
   actionBtn: {
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
     flex: 1,
   },
+  pressed: {
+    opacity: 0.72,
+    transform: [{ scale: 0.96 }],
+  },
   iconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  voiceCircle: {
-    backgroundColor: 'rgba(0, 240, 255, 0.1)',
-    borderColor: 'rgba(0, 240, 255, 0.3)',
-  },
-  smsCircle: {
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    borderColor: 'rgba(0, 240, 255, 0.4)',
-  },
-  iconText: {
-    fontSize: 16,
+    position: 'relative',
   },
   badge: {
     position: 'absolute',
-    top: -4,
+    top: -3,
     right: -4,
-    backgroundColor: '#FF3B30',
     minWidth: 18,
     height: 18,
     borderRadius: 9,
@@ -112,23 +127,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
     borderWidth: 1.5,
-    borderColor: '#0F131C',
-    shadowColor: '#FF3B30',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.6,
-    shadowRadius: 4,
-    elevation: 3,
   },
   badgeText: {
+    fontSize: 10,
+    fontWeight: '700',
     color: '#FFFFFF',
-    fontSize: 9.5,
-    fontWeight: '900',
-    letterSpacing: -0.2,
   },
   actionLabel: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#8E9BB0',
-    letterSpacing: 0.3,
+    fontSize: 12,
+    fontWeight: '600',
   },
 });

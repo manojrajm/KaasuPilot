@@ -6,7 +6,9 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { CalendarDateModal } from './CalendarDateModal';
 
 export type DateFilterPreset =
@@ -60,14 +62,14 @@ export function computeFilterRange(preset: DateFilterPreset, offsetMonth = 0): D
 
   if (preset === 'this_week') {
     const day = now.getDay();
-    const diff = now.getDate() - day + (day === 0 ? -6 : 1); // Monday
+    const diff = now.getDate() - day + (day === 0 ? -6 : 1);
     const start = new Date(now.getFullYear(), now.getMonth(), diff, 0, 0, 0);
     const end = new Date(now.getFullYear(), now.getMonth(), diff + 6, 23, 59, 59, 999);
     return {
       preset: 'this_week',
       startDate: start.toISOString(),
       endDate: end.toISOString(),
-      scopeLabel: `This Week (${start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} - ${end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})`,
+      scopeLabel: `This week (${start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} - ${end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})`,
     };
   }
 
@@ -87,11 +89,10 @@ export function computeFilterRange(preset: DateFilterPreset, offsetMonth = 0): D
       preset: 'all_time',
       startDate: undefined,
       endDate: undefined,
-      scopeLabel: 'All Time Ledger',
+      scopeLabel: 'All time',
     };
   }
 
-  // Default: this_month with optional offset
   const targetYear = now.getFullYear();
   const targetMonth = now.getMonth() + offsetMonth;
   const start = new Date(targetYear, targetMonth, 1, 0, 0, 0);
@@ -105,16 +106,17 @@ export function computeFilterRange(preset: DateFilterPreset, offsetMonth = 0): D
 }
 
 export function DateFilterBar({ currentFilter, onFilterChange }: DateFilterBarProps) {
+  const { palette } = useAppTheme();
   const [activeMonthOffset, setActiveMonthOffset] = useState<number>(0);
   const [showCalendarModal, setShowCalendarModal] = useState<boolean>(false);
 
   const presets: { id: DateFilterPreset; label: string }[] = [
     { id: 'today', label: 'Today' },
-    { id: 'this_week', label: 'This Week' },
-    { id: 'this_month', label: 'This Month' },
-    { id: 'custom', label: '📅 Pick Date' },
-    { id: 'last_month', label: 'Last Month' },
-    { id: 'all_time', label: 'All Time' },
+    { id: 'this_week', label: 'This week' },
+    { id: 'this_month', label: 'This month' },
+    { id: 'custom', label: 'Pick date' },
+    { id: 'last_month', label: 'Last month' },
+    { id: 'all_time', label: 'All time' },
   ];
 
   const handleSelectPreset = (preset: DateFilterPreset) => {
@@ -138,7 +140,6 @@ export function DateFilterBar({ currentFilter, onFilterChange }: DateFilterBarPr
     onFilterChange(computeFilterRange('this_month', nextOffset));
   };
 
-  // Called when user selects a specific day on the calendar grid
   const handleSelectParticularDate = (date: Date) => {
     const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
     const end = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
@@ -154,7 +155,6 @@ export function DateFilterBar({ currentFilter, onFilterChange }: DateFilterBarPr
     });
   };
 
-  // Called when user selects full month in the modal
   const handleSelectFullMonthFromModal = (year: number, monthIndex: number) => {
     const start = new Date(year, monthIndex, 1, 0, 0, 0);
     const end = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
@@ -170,9 +170,10 @@ export function DateFilterBar({ currentFilter, onFilterChange }: DateFilterBarPr
     ? new Date(currentFilter.startDate)
     : new Date();
 
+  const isNextDisabled = activeMonthOffset >= 0 && currentFilter.preset === 'this_month';
+
   return (
     <View style={styles.container}>
-      {/* Horizontal Sliding Preset Pills */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -186,8 +187,19 @@ export function DateFilterBar({ currentFilter, onFilterChange }: DateFilterBarPr
             <Pressable
               key={p.id}
               onPress={() => handleSelectPreset(p.id)}
-              style={[styles.presetChip, isSelected && styles.presetChipActive]}>
-              <Text style={[styles.presetChipText, isSelected && styles.presetChipTextActive]}>
+              style={[
+                styles.presetChip,
+                {
+                  backgroundColor: isSelected ? palette.brandSoft : palette.bgSurface,
+                  borderColor: isSelected ? palette.brandPrimary : palette.borderHairline,
+                },
+              ]}>
+              <Text
+                style={[
+                  styles.presetChipText,
+                  { color: isSelected ? palette.brandPrimary : palette.textSecondary },
+                  isSelected && styles.presetChipTextActive,
+                ]}>
                 {p.label}
               </Text>
             </Pressable>
@@ -195,37 +207,44 @@ export function DateFilterBar({ currentFilter, onFilterChange }: DateFilterBarPr
         })}
       </ScrollView>
 
-      {/* Month & Date Stepper Bar - Center button opens Calendar */}
-      <View style={styles.stepperRow}>
-        <Pressable onPress={handlePrevMonth} style={styles.stepBtn} hitSlop={8}>
-          <Text style={styles.stepArrow}>◀</Text>
+      <View
+        style={[
+          styles.stepperRow,
+          {
+            backgroundColor: palette.bgSurface,
+            borderColor: palette.borderHairline,
+          },
+        ]}>
+        <Pressable
+          onPress={handlePrevMonth}
+          style={[styles.stepBtn, { backgroundColor: palette.bgSubtle }]}
+          hitSlop={8}>
+          <ChevronLeft color={palette.textPrimary} size={16} strokeWidth={2} />
         </Pressable>
 
         <Pressable
           onPress={() => setShowCalendarModal(true)}
-          style={({ pressed }) => [styles.centerScope, pressed && styles.centerScopePressed]}>
-          <Text style={styles.scopeIcon}>📅</Text>
-          <Text style={styles.scopeTitle} numberOfLines={1}>
-            {currentFilter.scopeLabel.toUpperCase()}
+          style={({ pressed }) => [styles.centerScope, pressed && styles.pressed]}>
+          <Calendar color={palette.brandPrimary} size={15} strokeWidth={2} />
+          <Text style={[styles.scopeTitle, { color: palette.textPrimary }]} numberOfLines={1}>
+            {currentFilter.scopeLabel}
           </Text>
-          <Text style={styles.dropdownCaret}>▾</Text>
+          <ChevronDown color={palette.textSecondary} size={14} strokeWidth={2} />
         </Pressable>
 
         <Pressable
           onPress={handleNextMonth}
-          disabled={activeMonthOffset >= 0 && currentFilter.preset === 'this_month'}
+          disabled={isNextDisabled}
           style={[
             styles.stepBtn,
-            activeMonthOffset >= 0 &&
-              currentFilter.preset === 'this_month' &&
-              styles.stepBtnDisabled,
+            { backgroundColor: palette.bgSubtle },
+            isNextDisabled && styles.disabledBtn,
           ]}
           hitSlop={8}>
-          <Text style={styles.stepArrow}>▶</Text>
+          <ChevronRight color={palette.textPrimary} size={16} strokeWidth={2} />
         </Pressable>
       </View>
 
-      {/* Calendar Date Picker Modal */}
       <CalendarDateModal
         visible={showCalendarModal}
         initialDate={initialCalendarDate}
@@ -239,87 +258,55 @@ export function DateFilterBar({ currentFilter, onFilterChange }: DateFilterBarPr
 
 const styles = StyleSheet.create({
   container: {
-    gap: 8,
+    gap: 10,
   },
   presetsScroll: {
     gap: 8,
-    paddingVertical: 2,
   },
   presetChip: {
-    backgroundColor: '#0F1420',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  presetChipActive: {
-    backgroundColor: 'rgba(0, 240, 255, 0.15)',
-    borderColor: '#00F0FF',
   },
   presetChipText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#8A96AD',
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   presetChipTextActive: {
-    color: '#00F0FF',
-    fontWeight: '800',
+    fontWeight: '600',
   },
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0B0E15',
     borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    padding: 6,
   },
   stepBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepBtnDisabled: {
-    opacity: 0.3,
-  },
-  stepArrow: {
-    color: '#00F0FF',
-    fontSize: 10,
-    fontWeight: '900',
+  disabledBtn: {
+    opacity: 0.35,
   },
   centerScope: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: 7,
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.2)',
-    maxWidth: '75%',
-  },
-  centerScopePressed: {
-    backgroundColor: 'rgba(0, 240, 255, 0.1)',
-  },
-  scopeIcon: {
-    fontSize: 12,
   },
   scopeTitle: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.6,
+    fontSize: 14,
+    fontWeight: '600',
   },
-  dropdownCaret: {
-    color: '#00F0FF',
-    fontSize: 11,
-    fontWeight: '900',
+  pressed: {
+    opacity: 0.72,
   },
 });

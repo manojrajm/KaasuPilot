@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -9,18 +9,20 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { ChevronLeft, ChevronRight, PieChart } from 'lucide-react-native';
 
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatPaise } from '@/domain/money/format';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { useFinancialAnalytics } from '@/hooks/useFinancialAnalytics';
 import { AnnualTrajectoryMatrix } from '@/components/telemetry/AnnualTrajectoryMatrix';
 
 export default function AnalyticsExploreScreen() {
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
+  const { palette } = useAppTheme();
 
   const {
-    loading,
     monthLabel,
     totalIncomePaise,
     totalExpensePaise,
@@ -33,20 +35,19 @@ export default function AnalyticsExploreScreen() {
     goToNextMonth,
   } = useFinancialAnalytics();
 
-  // Entrance Transition
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(14)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(12));
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
     ]).start();
@@ -59,14 +60,14 @@ export default function AnalyticsExploreScreen() {
       : 100;
 
   return (
-    <View style={styles.screenContainer}>
+    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
           {
             paddingTop: Math.max(safeAreaInsets.top, Spacing.three),
-            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.six + 48,
+            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.four,
           },
         ]}
         showsVerticalScrollIndicator={true}
@@ -79,288 +80,371 @@ export default function AnalyticsExploreScreen() {
               transform: [{ translateY: slideAnim }],
             },
           ]}>
-          {/* 1. Header Bar */}
+          {/* 1. Header */}
           <View style={styles.headerBar}>
-            <View>
-              <View style={styles.badgeRow}>
-                <Text style={styles.badgeIcon}>📊</Text>
-                <Text style={styles.badgeText}>FINANCIAL INTELLIGENCE ENGINE</Text>
-              </View>
-              <Text style={styles.headerTitle}>Analytics & Budgets</Text>
+            <View style={{ gap: 2 }}>
+              <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
+                Monthly insights
+              </Text>
+              <Text style={[styles.headerSub, { color: palette.textSecondary }]}>
+                Income, spending, and budget guide
+              </Text>
             </View>
 
             <Pressable
               onPress={() => router.push('/')}
-              style={styles.homeBackBtn}
+              style={[
+                styles.backBtn,
+                {
+                  backgroundColor: palette.bgSurface,
+                  borderColor: palette.borderHairline,
+                },
+              ]}
               hitSlop={8}>
-              <Text style={styles.homeBackText}>‹ Home</Text>
+              <ChevronLeft color={palette.textPrimary} size={16} strokeWidth={2} />
+              <Text style={[styles.backBtnText, { color: palette.textPrimary }]}>Home</Text>
             </Pressable>
           </View>
 
-          {/* 2. Month Selector Navigation */}
-          <View style={styles.monthSelectorBar}>
-            <Pressable onPress={goToPrevMonth} style={styles.monthNavBtn} hitSlop={10}>
-              <Text style={styles.monthNavBtnText}>‹ Prev</Text>
+          {/* 2. Month Switcher */}
+          <View
+            style={[
+              styles.monthSelectorBar,
+              {
+                backgroundColor: palette.bgSurface,
+                borderColor: palette.borderHairline,
+              },
+            ]}>
+            <Pressable
+              onPress={goToPrevMonth}
+              style={[styles.monthNavBtn, { backgroundColor: palette.bgSubtle }]}
+              hitSlop={10}>
+              <ChevronLeft color={palette.textPrimary} size={16} strokeWidth={2} />
             </Pressable>
 
-            <View style={styles.monthLabelPod}>
-              <Text style={styles.monthLabelText}>{monthLabel.toUpperCase()}</Text>
-            </View>
+            <Text style={[styles.monthLabelText, { color: palette.textPrimary }]}>
+              {monthLabel}
+            </Text>
 
-            <Pressable onPress={goToNextMonth} style={styles.monthNavBtn} hitSlop={10}>
-              <Text style={styles.monthNavBtnText}>Next ›</Text>
+            <Pressable
+              onPress={goToNextMonth}
+              style={[styles.monthNavBtn, { backgroundColor: palette.bgSubtle }]}
+              hitSlop={10}>
+              <ChevronRight color={palette.textPrimary} size={16} strokeWidth={2} />
             </Pressable>
           </View>
 
-          {/* 3. Monthly Net Cash-Flow Summary Card */}
-          <View style={styles.cashFlowCard}>
+          {/* 3. Monthly Cash Flow Summary */}
+          <View
+            style={[
+              styles.cashFlowCard,
+              {
+                backgroundColor: palette.bgSurface,
+                borderColor: palette.borderHairline,
+                shadowColor: palette.shadowColor,
+              },
+            ]}>
             <View style={styles.cardHeaderRow}>
-              <Text style={styles.cardTitle}>MONTHLY CASH-FLOW MATRIX</Text>
-              <View style={[styles.surplusBadge, isSurplusPositive ? styles.surplusPositive : styles.surplusNegative]}>
-                <Text style={styles.surplusBadgeText}>
-                  {isSurplusPositive ? `+${savingsRatePercent}% SAVED` : 'DEFICIT'}
+              <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>
+                Money in vs out
+              </Text>
+              <View
+                style={[
+                  styles.surplusBadge,
+                  {
+                    backgroundColor: isSurplusPositive
+                      ? palette.incomeSoft
+                      : palette.alertSoft,
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.surplusBadgeText,
+                    {
+                      color: isSurplusPositive
+                        ? palette.incomePositive
+                        : palette.alertCrimson,
+                    },
+                  ]}>
+                  {isSurplusPositive ? `${savingsRatePercent}% saved` : 'Over income'}
                 </Text>
               </View>
             </View>
 
             <View style={styles.numbersGrid}>
               <View style={styles.numberCol}>
-                <Text style={styles.numberLabel}>TOTAL INFLOW</Text>
-                <Text style={[styles.numberValue, { color: '#00E676' }]}>
-                  + {formatPaise(totalIncomePaise)}
+                <Text style={[styles.numberLabel, { color: palette.textSecondary }]}>
+                  Income
+                </Text>
+                <Text style={[styles.numberValue, { color: palette.incomePositive }]}>
+                  +{formatPaise(totalIncomePaise)}
                 </Text>
               </View>
 
               <View style={styles.numberCol}>
-                <Text style={styles.numberLabel}>TOTAL OUTFLOW</Text>
-                <Text style={[styles.numberValue, { color: '#FFFFFF' }]}>
-                  - {formatPaise(totalExpensePaise)}
+                <Text style={[styles.numberLabel, { color: palette.textSecondary }]}>
+                  Spent
+                </Text>
+                <Text style={[styles.numberValue, { color: palette.textPrimary }]}>
+                  -{formatPaise(totalExpensePaise)}
                 </Text>
               </View>
 
               <View style={styles.numberCol}>
-                <Text style={styles.numberLabel}>NET SURPLUS</Text>
+                <Text style={[styles.numberLabel, { color: palette.textSecondary }]}>
+                  Net left
+                </Text>
                 <Text
                   style={[
                     styles.numberValue,
-                    { color: isSurplusPositive ? '#FFD700' : '#FF3B30' },
+                    {
+                      color: isSurplusPositive
+                        ? palette.brandPrimary
+                        : palette.alertCrimson,
+                    },
                   ]}>
-                  {isSurplusPositive ? '+' : '-'} {formatPaise(Math.abs(netSurplusPaise))}
+                  {isSurplusPositive ? '+' : '-'}
+                  {formatPaise(Math.abs(netSurplusPaise))}
                 </Text>
               </View>
             </View>
 
-            {/* Retention Bar */}
-            <View style={styles.flowBarContainer}>
-              <View style={[styles.flowBarSpent, { width: `${expensePercentageOfIncome}%` }]} />
+            <View style={[styles.flowBarContainer, { backgroundColor: palette.bgSubtle }]}>
+              <View
+                style={[
+                  styles.flowBarSpent,
+                  {
+                    width: `${expensePercentageOfIncome}%`,
+                    backgroundColor:
+                      expensePercentageOfIncome > 90
+                        ? palette.alertCrimson
+                        : palette.brandPrimary,
+                  },
+                ]}
+              />
             </View>
             <View style={styles.flowBarLabels}>
-              <Text style={styles.flowBarSubText}>Outflow: {expensePercentageOfIncome}% of income</Text>
-              <Text style={styles.flowBarSubText}>
-                Retained: {Math.max(0, 100 - expensePercentageOfIncome)}%
+              <Text style={[styles.flowBarSubText, { color: palette.textSecondary }]}>
+                Spent: {expensePercentageOfIncome}% of income
+              </Text>
+              <Text style={[styles.flowBarSubText, { color: palette.textSecondary }]}>
+                Kept: {Math.max(0, 100 - expensePercentageOfIncome)}%
               </Text>
             </View>
           </View>
 
-          {/* 4. Annual Financial Trajectory Matrix (12-Month Multi-Stream Fiscal Engine) */}
+          {/* 4. MNC-Grade Clean Trajectory Graph */}
           <AnnualTrajectoryMatrix />
 
-          {/* 5. 50 / 30 / 20 Envelope Discipline Pods */}
-          <View style={styles.envelopeSection}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>50 / 30 / 20 ENVELOPE BUDGETS</Text>
-              <Text style={styles.sectionBadge}>DISCIPLINE METRICS</Text>
-            </View>
+          {/* 5. 50 / 30 / 20 Budget Guide */}
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
+              50 / 30 / 20 budget guide
+            </Text>
 
-            {/* Envelope 1: Needs */}
-            <View style={styles.envelopePod}>
-              <View style={styles.envelopeHeader}>
-                <View>
-                  <Text style={styles.envelopeTitle}>{envelope.needs.title}</Text>
-                  <Text style={styles.envelopeSub}>{envelope.needs.subtitle}</Text>
-                </View>
-                <Text
-                  style={[
-                    styles.envelopePercent,
-                    envelope.needs.isOverBudget && styles.percentExceeded,
-                  ]}>
-                  {envelope.needs.percentUsed}%
-                </Text>
-              </View>
-
-              <View style={styles.progressBarBg}>
-                <View
-                  style={[
-                    styles.progressBarFill,
-                    {
-                      width: `${Math.min(100, envelope.needs.percentUsed)}%`,
-                      backgroundColor: envelope.needs.isOverBudget ? '#FF3B30' : '#00F0FF',
-                    },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.envelopeFooter}>
-                <Text style={styles.envelopeSpent}>
-                  Spent: {formatPaise(envelope.needs.actualPaise)}
-                </Text>
-                <Text style={styles.envelopeTarget}>
-                  Cap: {formatPaise(envelope.needs.targetPaise)}
-                </Text>
-              </View>
-            </View>
-
-            {/* Envelope 2: Wants */}
-            <View style={styles.envelopePod}>
-              <View style={styles.envelopeHeader}>
-                <View>
-                  <Text style={styles.envelopeTitle}>{envelope.wants.title}</Text>
-                  <Text style={styles.envelopeSub}>{envelope.wants.subtitle}</Text>
-                </View>
-                <Text
-                  style={[
-                    styles.envelopePercent,
-                    envelope.wants.isOverBudget && styles.percentExceeded,
-                  ]}>
-                  {envelope.wants.percentUsed}%
-                </Text>
-              </View>
-
-              <View style={styles.progressBarBg}>
-                <View
-                  style={[
-                    styles.progressBarFill,
-                    {
-                      width: `${Math.min(100, envelope.wants.percentUsed)}%`,
-                      backgroundColor: envelope.wants.isOverBudget ? '#FF3B30' : '#FF9500',
-                    },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.envelopeFooter}>
-                <Text style={styles.envelopeSpent}>
-                  Spent: {formatPaise(envelope.wants.actualPaise)}
-                </Text>
-                <Text style={styles.envelopeTarget}>
-                  Cap: {formatPaise(envelope.wants.targetPaise)}
-                </Text>
-              </View>
-            </View>
-
-            {/* Envelope 3: Savings */}
-            <View style={styles.envelopePod}>
-              <View style={styles.envelopeHeader}>
-                <View>
-                  <Text style={styles.envelopeTitle}>{envelope.savings.title}</Text>
-                  <Text style={styles.envelopeSub}>{envelope.savings.subtitle}</Text>
-                </View>
-                <Text style={[styles.envelopePercent, { color: '#00E676' }]}>
-                  {envelope.savings.percentUsed}%
-                </Text>
-              </View>
-
-              <View style={styles.progressBarBg}>
-                <View
-                  style={[
-                    styles.progressBarFill,
-                    {
-                      width: `${Math.min(100, envelope.savings.percentUsed)}%`,
-                      backgroundColor: '#00E676',
-                    },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.envelopeFooter}>
-                <Text style={styles.envelopeSpent}>
-                  Accumulated: {formatPaise(envelope.savings.actualPaise)}
-                </Text>
-                <Text style={styles.envelopeTarget}>
-                  Target: {formatPaise(envelope.savings.targetPaise)}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* 5. Category Spend Radar Breakdown */}
-          <View style={styles.breakdownSection}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>CATEGORY SPEND RADAR</Text>
-              <Text style={styles.sectionBadge}>RANKED OUTFLOWS</Text>
-            </View>
-
-            {categoryBreakdown.length === 0 ? (
-              <View style={styles.emptyBreakdown}>
-                <Text style={styles.emptyIcon}>📦</Text>
-                <Text style={styles.emptyTitle}>Zero Expenditures Recorded</Text>
-                <Text style={styles.emptySub}>
-                  No confirmed debit transactions found for {monthLabel}.
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.categoryList}>
-                {categoryBreakdown.map((item) => (
-                  <View key={item.category.id} style={styles.categoryRow}>
-                    <View style={styles.categoryTop}>
-                      <View style={styles.categoryMeta}>
-                        <Text style={styles.categoryEmoji}>{item.category.emoji}</Text>
-                        <View>
-                          <Text style={styles.categoryName}>{item.category.name}</Text>
-                          <Text style={styles.categoryCount}>
-                            {item.transactionCount} {item.transactionCount === 1 ? 'transaction' : 'transactions'}
-                          </Text>
-                        </View>
+            <View
+              style={[
+                styles.groupedCard,
+                {
+                  backgroundColor: palette.bgSurface,
+                  borderColor: palette.borderHairline,
+                  shadowColor: palette.shadowColor,
+                },
+              ]}>
+              {[
+                { key: 'needs', data: envelope.needs, barColor: palette.brandPrimary, label: 'Spent' },
+                { key: 'wants', data: envelope.wants, barColor: palette.cautionAmber, label: 'Spent' },
+                { key: 'savings', data: envelope.savings, barColor: palette.incomePositive, label: 'Saved' },
+              ].map((row, idx) => (
+                <React.Fragment key={row.key}>
+                  <View style={styles.envelopeRow}>
+                    <View style={styles.envelopeHeader}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={[styles.envelopeTitle, { color: palette.textPrimary }]}>
+                          {row.data.title}
+                        </Text>
+                        <Text style={[styles.envelopeSub, { color: palette.textSecondary }]}>
+                          {row.data.subtitle}
+                        </Text>
                       </View>
-
-                      <View style={styles.categoryAmountCol}>
-                        <Text style={styles.categoryAmount}>{formatPaise(item.amountPaise)}</Text>
-                        <Text style={styles.categoryPercent}>{item.percentage}%</Text>
-                      </View>
+                      <Text
+                        style={[
+                          styles.envelopePercent,
+                          {
+                            color:
+                              row.key !== 'savings' && row.data.isOverBudget
+                                ? palette.alertCrimson
+                                : row.barColor,
+                          },
+                        ]}>
+                        {row.data.percentUsed}%
+                      </Text>
                     </View>
 
-                    {/* Progress Bar */}
-                    <View style={styles.catBarBg}>
+                    <View style={[styles.progressBarBg, { backgroundColor: palette.bgSubtle }]}>
                       <View
                         style={[
-                          styles.catBarFill,
+                          styles.progressBarFill,
                           {
-                            width: `${Math.min(100, item.percentage)}%`,
-                            backgroundColor: item.category.color || '#00F0FF',
+                            width: `${Math.min(100, row.data.percentUsed)}%`,
+                            backgroundColor:
+                              row.key !== 'savings' && row.data.isOverBudget
+                                ? palette.alertCrimson
+                                : row.barColor,
                           },
                         ]}
                       />
                     </View>
+
+                    <View style={styles.envelopeFooter}>
+                      <Text style={[styles.envelopeMeta, { color: palette.textSecondary }]}>
+                        {row.label}: {formatPaise(row.data.actualPaise)}
+                      </Text>
+                      <Text style={[styles.envelopeMeta, { color: palette.textSecondary }]}>
+                        Target: {formatPaise(row.data.targetPaise)}
+                      </Text>
+                    </View>
                   </View>
+
+                  {idx < 2 ? (
+                    <View
+                      style={[
+                        styles.rowDivider,
+                        { backgroundColor: palette.borderHairline },
+                      ]}
+                    />
+                  ) : null}
+                </React.Fragment>
+              ))}
+            </View>
+          </View>
+
+          {/* 6. Top Spending Categories */}
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
+              Spending by category
+            </Text>
+
+            {categoryBreakdown.length === 0 ? (
+              <View
+                style={[
+                  styles.emptyCard,
+                  {
+                    backgroundColor: palette.bgSurface,
+                    borderColor: palette.borderHairline,
+                  },
+                ]}>
+                <PieChart color={palette.textSecondary} size={24} strokeWidth={1.75} />
+                <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
+                  No spending recorded
+                </Text>
+                <Text style={[styles.emptySub, { color: palette.textSecondary }]}>
+                  No expenses found for {monthLabel}.
+                </Text>
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.groupedCard,
+                  {
+                    backgroundColor: palette.bgSurface,
+                    borderColor: palette.borderHairline,
+                  },
+                ]}>
+                {categoryBreakdown.map((item, idx) => (
+                  <React.Fragment key={item.category.id}>
+                    <View style={styles.categoryRow}>
+                      <View style={styles.categoryTop}>
+                        <View style={styles.categoryMeta}>
+                          <View
+                            style={[
+                              styles.catEmojiBox,
+                              { backgroundColor: palette.bgSubtle },
+                            ]}>
+                            <Text style={styles.categoryEmoji}>{item.category.emoji}</Text>
+                          </View>
+                          <View>
+                            <Text style={[styles.categoryName, { color: palette.textPrimary }]}>
+                              {item.category.name}
+                            </Text>
+                            <Text style={[styles.categoryCount, { color: palette.textSecondary }]}>
+                              {item.transactionCount}{' '}
+                              {item.transactionCount === 1 ? 'entry' : 'entries'}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={styles.categoryAmountCol}>
+                          <Text style={[styles.categoryAmount, { color: palette.textPrimary }]}>
+                            {formatPaise(item.amountPaise)}
+                          </Text>
+                          <Text style={[styles.categoryPercent, { color: palette.textSecondary }]}>
+                            {item.percentage}%
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={[styles.catBarBg, { backgroundColor: palette.bgSubtle }]}>
+                        <View
+                          style={[
+                            styles.catBarFill,
+                            {
+                              width: `${Math.min(100, item.percentage)}%`,
+                              backgroundColor: item.category.color || palette.brandPrimary,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
+
+                    {idx < categoryBreakdown.length - 1 ? (
+                      <View
+                        style={[
+                          styles.rowDivider,
+                          { backgroundColor: palette.borderHairline },
+                        ]}
+                      />
+                    ) : null}
+                  </React.Fragment>
                 ))}
               </View>
             )}
           </View>
 
-          {/* 6. Explainable Telemetry Insights (Tamil + English) */}
+          {/* 7. Helpful Tips & Highlights */}
           {insights.length > 0 ? (
-            <View style={styles.insightsSection}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionTitle}>TELEMETRY INTELLIGENCE INSIGHTS</Text>
-                <Text style={styles.sectionBadge}>EXPLAINABLE LOGIC</Text>
-              </View>
+            <View style={styles.sectionBlock}>
+              <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
+                Helpful takeaways
+              </Text>
 
               {insights.map((ins) => (
-                <View key={ins.id} style={styles.insightCard}>
+                <View
+                  key={ins.id}
+                  style={[
+                    styles.insightCard,
+                    {
+                      backgroundColor: palette.bgSurface,
+                      borderColor: palette.borderHairline,
+                    },
+                  ]}>
                   <View style={styles.insightHeader}>
-                    <View style={styles.insightTitleRow}>
-                      <Text style={styles.insightIcon}>{ins.icon}</Text>
-                      <Text style={styles.insightTitle}>{ins.title}</Text>
-                    </View>
-                    <View style={[styles.insightBadge, { borderColor: ins.badgeColor }]}>
-                      <Text style={[styles.insightBadgeText, { color: ins.badgeColor }]}>
+                    <Text style={[styles.insightTitle, { color: palette.textPrimary }]}>
+                      {ins.title}
+                    </Text>
+                    <View style={[styles.insightBadge, { backgroundColor: palette.bgSubtle }]}>
+                      <Text style={[styles.insightBadgeText, { color: palette.textSecondary }]}>
                         {ins.badge}
                       </Text>
                     </View>
                   </View>
 
-                  <Text style={styles.insightMsgTamil}>{ins.messageTamil}</Text>
-                  <Text style={styles.insightMsgEnglish}>{ins.messageEnglish}</Text>
+                  <Text style={[styles.insightMsgTamil, { color: palette.textPrimary }]}>
+                    {ins.messageTamil}
+                  </Text>
+                  <Text style={[styles.insightMsgEnglish, { color: palette.textSecondary }]}>
+                    {ins.messageEnglish}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -374,316 +458,245 @@ export default function AnalyticsExploreScreen() {
 const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
-    backgroundColor: '#07090E',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
   },
   contentWrapper: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: Spacing.four,
+    gap: 16,
   },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Spacing.two,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  badgeIcon: {
-    fontSize: 11,
-  },
-  badgeText: {
-    color: '#00F0FF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    paddingVertical: 4,
   },
   headerTitle: {
-    color: '#FFFFFF',
     fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: 0.4,
+    fontWeight: '700',
+    letterSpacing: -0.4,
   },
-  homeBackBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  headerSub: {
+    fontSize: 13,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
-  homeBackText: {
-    color: '#00F0FF',
-    fontSize: 12.5,
-    fontWeight: '800',
+  backBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   monthSelectorBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
     padding: 6,
   },
   monthNavBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    width: 34,
+    height: 34,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  monthNavBtnText: {
-    color: '#00F0FF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  monthLabelPod: {
     alignItems: 'center',
+    justifyContent: 'center',
   },
   monthLabelText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 1,
+    fontSize: 15,
+    fontWeight: '600',
   },
   cashFlowCard: {
-    backgroundColor: '#0F1420',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 16,
+    padding: 18,
     gap: 14,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
   cardHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
   cardTitle: {
-    color: '#8A96AD',
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontSize: 16,
+    fontWeight: '700',
   },
   surplusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  surplusPositive: {
-    backgroundColor: 'rgba(0, 230, 118, 0.12)',
-    borderColor: '#00E676',
-  },
-  surplusNegative: {
-    backgroundColor: 'rgba(255, 59, 48, 0.12)',
-    borderColor: '#FF3B30',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   surplusBadgeText: {
-    color: '#00E676',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    fontSize: 12,
+    fontWeight: '600',
   },
   numbersGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 8,
   },
   numberCol: {
-    gap: 3,
+    flex: 1,
+    gap: 2,
   },
   numberLabel: {
-    color: '#5A667D',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontSize: 12,
+    fontWeight: '500',
   },
   numberValue: {
-    fontSize: 15,
-    fontWeight: '900',
+    fontSize: 15.5,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   flowBarContainer: {
-    height: 8,
-    backgroundColor: 'rgba(0, 230, 118, 0.25)',
+    height: 7,
     borderRadius: 4,
     overflow: 'hidden',
   },
   flowBarSpent: {
     height: '100%',
-    backgroundColor: '#FF3B30',
+    borderRadius: 4,
   },
   flowBarLabels: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   flowBarSubText: {
-    color: '#5A667D',
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: 12,
   },
-  envelopeSection: {
+  sectionBlock: {
     gap: 10,
   },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
+  sectionHeading: {
+    fontSize: 16,
+    fontWeight: '700',
+    paddingHorizontal: 2,
   },
-  sectionTitle: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  sectionBadge: {
-    color: '#00F0FF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  envelopePod: {
-    backgroundColor: '#0F1420',
-    borderRadius: 16,
+  groupedCard: {
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 14,
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  envelopeRow: {
+    padding: 16,
     gap: 8,
   },
   envelopeHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
   },
   envelopeTitle: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  envelopeSub: {
-    color: '#5A667D',
-    fontSize: 10.5,
+    fontSize: 14.5,
     fontWeight: '600',
   },
-  envelopePercent: {
-    color: '#00F0FF',
-    fontSize: 14,
-    fontWeight: '900',
+  envelopeSub: {
+    fontSize: 12.5,
   },
-  percentExceeded: {
-    color: '#FF3B30',
+  envelopePercent: {
+    fontSize: 15,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   progressBarBg: {
-    height: 7,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: 4,
+    height: 6,
+    borderRadius: 3,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: 3,
   },
   envelopeFooter: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
   },
-  envelopeSpent: {
-    color: '#8A96AD',
-    fontSize: 11,
-    fontWeight: '700',
+  envelopeMeta: {
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
-  envelopeTarget: {
-    color: '#5A667D',
-    fontSize: 11,
-    fontWeight: '600',
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
   },
-  breakdownSection: {
-    gap: 10,
-  },
-  emptyBreakdown: {
-    backgroundColor: '#0F1420',
-    borderRadius: 16,
+  emptyCard: {
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    padding: 24,
     alignItems: 'center',
-    paddingVertical: 32,
     gap: 6,
   },
-  emptyIcon: {
-    fontSize: 28,
-  },
   emptyTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '600',
   },
   emptySub: {
-    color: '#5A667D',
-    fontSize: 11.5,
-  },
-  categoryList: {
-    gap: 10,
+    fontSize: 13,
   },
   categoryRow: {
-    backgroundColor: '#0F1420',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 12,
-    gap: 8,
+    padding: 14,
+    gap: 10,
   },
   categoryTop: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
   categoryMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
+  catEmojiBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   categoryEmoji: {
-    fontSize: 20,
+    fontSize: 16,
   },
   categoryName: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14.5,
+    fontWeight: '600',
   },
   categoryCount: {
-    color: '#5A667D',
-    fontSize: 10.5,
+    fontSize: 12,
   },
   categoryAmountCol: {
     alignItems: 'flex-end',
-    gap: 1,
   },
   categoryAmount: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '900',
+    fontSize: 14.5,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   categoryPercent: {
-    color: '#00F0FF',
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   catBarBg: {
     height: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderRadius: 3,
     overflow: 'hidden',
   },
@@ -691,55 +704,39 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 3,
   },
-  insightsSection: {
-    gap: 10,
-  },
   insightCard: {
-    backgroundColor: '#0F1420',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 14,
-    gap: 6,
+    padding: 16,
+    gap: 8,
   },
   insightHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  insightTitleRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  insightIcon: {
-    fontSize: 14,
+    gap: 8,
   },
   insightTitle: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14.5,
+    fontWeight: '600',
+    flex: 1,
   },
   insightBadge: {
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
   insightBadgeText: {
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   insightMsgTamil: {
-    color: '#00F0FF',
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 16,
+    fontSize: 13.5,
+    lineHeight: 20,
+    fontWeight: '500',
   },
   insightMsgEnglish: {
-    color: '#8A96AD',
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

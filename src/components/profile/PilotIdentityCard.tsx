@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Camera, Pencil } from 'lucide-react-native';
 
 import { UserProfile } from '@/domain/profile/types';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface PilotIdentityCardProps {
   profile: UserProfile;
@@ -10,7 +12,13 @@ interface PilotIdentityCardProps {
   onPressAvatar?: () => void;
 }
 
-export function PilotIdentityCard({ profile, onEdit, onPressAvatar }: PilotIdentityCardProps) {
+export function PilotIdentityCard({
+  profile,
+  onEdit,
+  onPressAvatar,
+}: PilotIdentityCardProps) {
+  const { palette } = useAppTheme();
+
   const initials = profile.name
     ? profile.name
         .trim()
@@ -18,106 +26,104 @@ export function PilotIdentityCard({ profile, onEdit, onPressAvatar }: PilotIdent
         .map((w) => w[0]?.toUpperCase())
         .slice(0, 2)
         .join('')
-    : '⚡';
+    : 'KP';
 
   return (
-    <View style={styles.card}>
-      {/* Left Column: Prominent Large VIP Photo */}
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: palette.bgSurface,
+          borderColor: palette.borderHairline,
+          shadowColor: palette.shadowColor,
+        },
+      ]}>
       <Pressable
         onPress={onPressAvatar}
         disabled={!onPressAvatar}
-        style={({ pressed }) => [styles.avatarContainer, pressed && styles.avatarPressed]}>
-        <View style={styles.avatarHaloRing}>
-          <View style={styles.avatarInner}>
-            {profile.photoUri ? (
-              <Image
-                source={{ uri: profile.photoUri }}
-                style={styles.avatarImage}
-                contentFit="cover"
-                transition={200}
-              />
-            ) : (
-              <Text style={styles.avatarEmoji}>{initials}</Text>
-            )}
-          </View>
+        style={({ pressed }) => [styles.avatarContainer, pressed && styles.pressed]}>
+        <View
+          style={[
+            styles.avatarCircle,
+            {
+              backgroundColor: palette.brandSoft,
+              borderColor: palette.brandBorder,
+            },
+          ]}>
+          {profile.photoUri ? (
+            <Image
+              source={{ uri: profile.photoUri }}
+              style={styles.avatarImage}
+              contentFit="cover"
+              transition={200}
+            />
+          ) : (
+            <Text style={[styles.avatarInitials, { color: palette.brandPrimary }]}>
+              {initials}
+            </Text>
+          )}
         </View>
 
         {onPressAvatar ? (
-          <View style={styles.cameraPill}>
-            <Text style={styles.cameraIcon}>📷</Text>
+          <View
+            style={[
+              styles.cameraPill,
+              {
+                backgroundColor: palette.brandPrimary,
+                borderColor: palette.bgSurface,
+              },
+            ]}>
+            <Camera color="#FFFFFF" size={11} strokeWidth={2.2} />
           </View>
         ) : null}
       </Pressable>
 
-      {/* Right Column: Name, Status Badge & Inline Edit Option */}
-      <View style={styles.rightInfoColumn}>
-        <View style={styles.nameHeaderGroup}>
-          <Text style={styles.pilotName} numberOfLines={1}>
-            {profile.name || 'Anonymous Pilot'}
-          </Text>
-
-          <View style={styles.tierBadge}>
-            <View style={styles.tierDot} />
-            <Text style={styles.tierText}>{profile.tier}</Text>
-          </View>
-        </View>
-
-        <Text style={styles.telemetrySub}>
-          100% Local Vault • Hardware Encrypted
+      <View style={styles.infoColumn}>
+        <Text style={[styles.nameText, { color: palette.textPrimary }]} numberOfLines={1}>
+          {profile.name || 'Your Name'}
         </Text>
-
-        <Pressable
-          onPress={onEdit}
-          style={({ pressed }) => [styles.inlineEditBtn, pressed && styles.btnPressed]}>
-          <Text style={styles.inlineEditBtnText}>✏️ Edit Profile</Text>
-        </Pressable>
+        <Text style={[styles.subText, { color: palette.textSecondary }]}>
+          Personal account • On-device
+        </Text>
       </View>
+
+      <Pressable
+        onPress={onEdit}
+        hitSlop={8}
+        style={({ pressed }) => [
+          styles.editBtn,
+          { backgroundColor: palette.bgSubtle },
+          pressed && styles.pressed,
+        ]}>
+        <Pencil color={palette.textPrimary} size={14} strokeWidth={2} />
+        <Text style={[styles.editBtnText, { color: palette.textPrimary }]}>Edit</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0D111A',
-    borderRadius: 22,
+    borderRadius: 18,
     padding: 16,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 215, 0, 0.3)',
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    shadowColor: '#FFD700',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
-    shadowRadius: 18,
-    elevation: 8,
+    gap: 14,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
   avatarContainer: {
     position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  avatarHaloRing: {
-    width: 92,
-    height: 92,
-    borderRadius: 46,
-    borderWidth: 2.5,
-    borderColor: '#FFD700',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 215, 0, 0.08)',
-    shadowColor: '#FFD700',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 14,
-    elevation: 6,
-  },
-  avatarInner: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
+  avatarCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1.5,
     overflow: 'hidden',
-    backgroundColor: '#161B26',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -125,93 +131,46 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  avatarEmoji: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#FFD700',
-    letterSpacing: 1,
-  },
-  avatarPressed: {
-    transform: [{ scale: 0.96 }],
+  avatarInitials: {
+    fontSize: 22,
+    fontWeight: '700',
   },
   cameraPill: {
     position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#FFD700',
+    bottom: -1,
+    right: -1,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#0D111A',
-    elevation: 3,
   },
-  cameraIcon: {
-    fontSize: 12,
-  },
-  rightInfoColumn: {
+  infoColumn: {
     flex: 1,
-    justifyContent: 'center',
-    gap: 6,
+    gap: 2,
   },
-  nameHeaderGroup: {
-    gap: 3,
-  },
-  pilotName: {
+  nameText: {
     fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
+    fontWeight: '700',
+    letterSpacing: -0.3,
   },
-  tierBadge: {
+  subText: {
+    fontSize: 13,
+  },
+  editBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: 5,
-    backgroundColor: 'rgba(255, 215, 0, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 215, 0, 0.35)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
-  tierDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#FFD700',
-  },
-  tierText: {
-    fontSize: 9.5,
-    fontWeight: '900',
-    color: '#FFD700',
-    letterSpacing: 0.8,
-  },
-  telemetrySub: {
-    fontSize: 9.5,
-    color: '#65738E',
+  editBtnText: {
+    fontSize: 13,
     fontWeight: '600',
   },
-  inlineEditBtn: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 215, 0, 0.12)',
-    borderWidth: 1,
-    borderColor: '#FFD700',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 9,
-    marginTop: 2,
-  },
-  inlineEditBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FFD700',
-    letterSpacing: 0.3,
-  },
-  btnPressed: {
+  pressed: {
     opacity: 0.75,
-    transform: [{ scale: 0.97 }],
   },
 });

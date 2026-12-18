@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -9,8 +9,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { Calendar, ChevronLeft, Landmark, List, Plus } from 'lucide-react-native';
 
 import { useLoans } from '@/hooks/useLoans';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { LoanCard } from '@/components/loans/LoanCard';
 import { DueDatesCalendar } from '@/components/loans/DueDatesCalendar';
 import { LoanHealthScoreCard } from '@/components/loans/LoanHealthScoreCard';
@@ -26,6 +28,7 @@ import { Loan, PrepaymentStrategy } from '@/domain/types';
 export default function LoansScreen() {
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
+  const { palette } = useAppTheme();
 
   const {
     loans,
@@ -39,10 +42,8 @@ export default function LoansScreen() {
     recordPrepayment,
   } = useLoans();
 
-  // View Mode: 'list' (Active Loans) vs 'calendar' (Due Dates Matrix)
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
 
-  // Modals state
   const [selectedLoanForPrepay, setSelectedLoanForPrepay] = useState<Loan | null>(null);
   const [selectedLoanForSchedule, setSelectedLoanForSchedule] = useState<Loan | null>(null);
   const [hudModal, setHudModal] = useState<{
@@ -57,33 +58,30 @@ export default function LoansScreen() {
     title: '',
   });
 
-  // Entrance animation
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(14)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(12));
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
     ]).start();
   }, [fadeAnim, slideAnim]);
 
-  // Aggregate metrics
   const activeLoans = loans.filter((l) => l.status === 'active' && l.balancePaise > 0);
   const totalDebtPaise = activeLoans.reduce((sum, l) => sum + l.balancePaise, 0);
   const totalMonthlyEmiPaise = activeLoans.reduce((sum, l) => sum + l.emiPaise, 0);
 
-  // Avalanche vs Snowball simulation
   const payoffComparison = useMemo(() => {
-    return simulateDebtPayoff(loans, 1000000); // ₹10,000 extra monthly
+    return simulateDebtPayoff(loans, 1000000);
   }, [loans]);
 
   const topAvalancheEntry = payoffComparison.avalanche.monthlyOrder[0];
@@ -92,27 +90,27 @@ export default function LoansScreen() {
     : undefined;
   const topAvalancheDesc = topAvalancheLoan
     ? `Prioritizes ${(topAvalancheLoan.annualRateBps / 100).toFixed(1)}% ${topAvalancheLoan.name} first`
-    : 'Prioritizes highest interest rate debts first';
+    : 'Focuses on the highest interest rate loan first';
 
   const handleMarkLoanPaid = async (loanId: string) => {
     const res = await markPaid(loanId);
     if (res.ok) {
       setHudModal({
         visible: true,
-        title: 'EMI Installment Recorded',
-        subtitle: `Monthly principal & interest (${formatPaise(res.amountPaise)}) debited. Schedule advanced.`,
+        title: 'EMI payment recorded',
+        subtitle: `${formatPaise(res.amountPaise)} deducted and schedule updated.`,
         icon: '✓',
-        badge: 'VAULT RECONCILIATION COMPLETE',
-        accentColor: '#00E676',
+        badge: 'Payment saved',
+        accentColor: palette.incomePositive,
       });
     } else {
       setHudModal({
         visible: true,
-        title: 'Payment Blocked',
+        title: 'Could not record payment',
         subtitle: res.reason,
-        icon: '⚠',
-        badge: 'ACTION REJECTED',
-        accentColor: '#FF6B61',
+        icon: '⚠️',
+        badge: 'Action needed',
+        accentColor: palette.alertCrimson,
       });
     }
   };
@@ -125,11 +123,11 @@ export default function LoansScreen() {
     await recordPrepayment(loanId, lumpSumPaise, strategy);
     setHudModal({
       visible: true,
-      title: 'Prepayment Applied',
-      subtitle: `Recorded ${formatPaise(lumpSumPaise)} extra payment locally. Loan schedule re-optimized.`,
-      icon: '⚡',
-      badge: 'PREPAYMENT EXECUTED',
-      accentColor: '#FFB800',
+      title: 'Prepayment recorded',
+      subtitle: `Applied ${formatPaise(lumpSumPaise)} extra payment and recalculated schedule.`,
+      icon: '✓',
+      badge: 'Schedule updated',
+      accentColor: palette.brandPrimary,
     });
   };
 
@@ -141,11 +139,11 @@ export default function LoansScreen() {
     if (k <= loan.monthsPaid) {
       setHudModal({
         visible: true,
-        title: 'Already Paid',
-        subtitle: `Instalment #${k} has already been reconciled in the ledger.`,
+        title: 'Already paid',
+        subtitle: `Instalment #${k} has already been marked as paid.`,
         icon: '✓',
-        badge: 'COMPLETED INSTALMENT',
-        accentColor: '#00E676',
+        badge: 'Completed',
+        accentColor: palette.incomePositive,
       });
       return;
     }
@@ -153,11 +151,11 @@ export default function LoansScreen() {
     if (k > loan.monthsPaid + 1) {
       setHudModal({
         visible: true,
-        title: 'Sequence Error',
-        subtitle: `Instalment #${k} cannot be paid before instalment #${loan.monthsPaid + 1}.`,
-        icon: '⚠',
-        badge: 'PAY EARLIER FIRST',
-        accentColor: '#FF6B61',
+        title: 'Pay earlier EMI first',
+        subtitle: `Please mark instalment #${loan.monthsPaid + 1} paid before #${k}.`,
+        icon: '⚠️',
+        badge: 'Order check',
+        accentColor: palette.cautionAmber,
       });
       return;
     }
@@ -166,33 +164,33 @@ export default function LoansScreen() {
     if (res.ok) {
       setHudModal({
         visible: true,
-        title: 'Instalment Reconciled',
-        subtitle: `Instalment #${k} (${formatPaise(res.amountPaise)}) debited and marked paid.`,
+        title: 'EMI payment recorded',
+        subtitle: `Instalment #${k} (${formatPaise(res.amountPaise)}) marked paid.`,
         icon: '✓',
-        badge: 'DUE DATE RECONCILED',
-        accentColor: '#00E676',
+        badge: 'Saved',
+        accentColor: palette.incomePositive,
       });
     } else {
       setHudModal({
         visible: true,
-        title: 'Payment Blocked',
+        title: 'Could not record payment',
         subtitle: res.reason,
-        icon: '⚠',
-        badge: 'PAYMENT REJECTED',
-        accentColor: '#FF6B61',
+        icon: '⚠️',
+        badge: 'Error',
+        accentColor: palette.alertCrimson,
       });
     }
   };
 
   return (
-    <View style={styles.screenContainer}>
+    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
           {
             paddingTop: Math.max(safeAreaInsets.top, Spacing.three),
-            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.six + 48,
+            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.four,
           },
         ]}
         nestedScrollEnabled={true}
@@ -206,73 +204,90 @@ export default function LoansScreen() {
               transform: [{ translateY: slideAnim }],
             },
           ]}>
-          {/* 1. Header Bar */}
+          {/* 1. Header */}
           <View style={styles.headerBar}>
-            <View>
-              <Text style={styles.headerTitle}>LOAN COCKPIT</Text>
-              <View style={styles.localVaultRow}>
-                <View style={styles.greenPulse} />
-                <Text style={styles.localVaultText}>
-                  AMORTISATION & DUE INTELLIGENCE • ON-DEVICE
-                </Text>
-              </View>
+            <View style={{ gap: 2 }}>
+              <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
+                Loans & EMIs
+              </Text>
+              <Text style={[styles.headerSub, { color: palette.textSecondary }]}>
+                Schedules, prepayments, and due dates
+              </Text>
             </View>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={styles.headerActions}>
               <Pressable
                 onPress={() => router.push('/loan-form')}
-                style={styles.addLoanBtn}
+                style={[styles.addBtn, { backgroundColor: palette.brandPrimary }]}
                 hitSlop={8}>
-                <Text style={styles.addLoanBtnText}>＋ Add Loan</Text>
+                <Plus color="#FFFFFF" size={16} strokeWidth={2.4} />
+                <Text style={styles.addBtnText}>Add</Text>
               </Pressable>
 
               <Pressable
                 onPress={() => router.push('/')}
-                style={styles.homeBackBtn}
+                style={[
+                  styles.homeBackBtn,
+                  {
+                    backgroundColor: palette.bgSurface,
+                    borderColor: palette.borderHairline,
+                  },
+                ]}
                 hitSlop={8}>
-                <Text style={styles.homeBackText}>‹ Home</Text>
+                <ChevronLeft color={palette.textPrimary} size={16} strokeWidth={2} />
               </Pressable>
             </View>
           </View>
 
-          {/* 2. Tesla View Switcher: List vs Calendar Matrix */}
-          <View style={styles.viewSwitcherBar}>
+          {/* 2. Segmented Switcher: Active Loans vs Calendar */}
+          <View style={[styles.segmentedBar, { backgroundColor: palette.bgSubtle }]}>
             <Pressable
               onPress={() => setViewMode('list')}
               style={[
-                styles.switcherTab,
-                viewMode === 'list' && styles.switcherTabActive,
+                styles.segmentBtn,
+                viewMode === 'list' && { backgroundColor: palette.bgSurface },
               ]}>
+              <List
+                color={viewMode === 'list' ? palette.textPrimary : palette.textSecondary}
+                size={15}
+                strokeWidth={2}
+              />
               <Text
                 style={[
-                  styles.switcherTabText,
-                  viewMode === 'list' && styles.switcherTabTextActive,
+                  styles.segmentText,
+                  { color: viewMode === 'list' ? palette.textPrimary : palette.textSecondary },
+                  viewMode === 'list' && styles.segmentTextActive,
                 ]}>
-                📋 Active Loans ({activeLoans.length})
+                Loans ({activeLoans.length})
               </Text>
             </Pressable>
 
             <Pressable
               onPress={() => setViewMode('calendar')}
               style={[
-                styles.switcherTab,
-                viewMode === 'calendar' && styles.switcherTabActiveCalendar,
+                styles.segmentBtn,
+                viewMode === 'calendar' && { backgroundColor: palette.bgSurface },
               ]}>
+              <Calendar
+                color={viewMode === 'calendar' ? palette.textPrimary : palette.textSecondary}
+                size={15}
+                strokeWidth={2}
+              />
               <Text
                 style={[
-                  styles.switcherTabText,
-                  viewMode === 'calendar' && styles.switcherTabTextActiveCalendar,
+                  styles.segmentText,
+                  {
+                    color:
+                      viewMode === 'calendar' ? palette.textPrimary : palette.textSecondary,
+                  },
+                  viewMode === 'calendar' && styles.segmentTextActive,
                 ]}>
-                📅 Due Dates Calendar ({calendarEvents.length})
+                Calendar ({calendarEvents.length})
               </Text>
             </Pressable>
           </View>
 
-          {/* 3. Conditional Content: List vs Calendar */}
           {viewMode === 'calendar' ? (
-            /* ======================================================== */
-            /* CALENDAR VIEW: Interactive Due Dates Matrix              */
-            /* ======================================================== */
             <DueDatesCalendar
               events={calendarEvents}
               selectedYear={selectedYear}
@@ -282,27 +297,34 @@ export default function LoansScreen() {
               onMarkPaid={handleCalendarMarkPaid}
             />
           ) : (
-            /* ======================================================== */
-            /* LIST VIEW: Loan Cards, Health Score & Debt Payoff        */
-            /* ======================================================== */
             <>
-              {/* Loan Health Score Card */}
               <LoanHealthScoreCard health={healthBreakdown} />
 
-              {/* Aggregated Debt Summary Card */}
-              <View style={styles.summaryCard}>
+              {/* Total Debt & Monthly EMI Card */}
+              <View
+                style={[
+                  styles.summaryCard,
+                  {
+                    backgroundColor: palette.bgSurface,
+                    borderColor: palette.borderHairline,
+                  },
+                ]}>
                 <View style={styles.summaryCol}>
-                  <Text style={styles.summaryLabel}>TOTAL DEBT OUTSTANDING</Text>
-                  <Text style={styles.summaryValue}>
+                  <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
+                    Remaining debt
+                  </Text>
+                  <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
                     {formatPaise(totalDebtPaise)}
                   </Text>
                 </View>
 
-                <View style={styles.summaryDivider} />
+                <View style={[styles.summaryDivider, { backgroundColor: palette.borderHairline }]} />
 
                 <View style={styles.summaryCol}>
-                  <Text style={styles.summaryLabel}>MONTHLY EMI COMMITTED</Text>
-                  <Text style={[styles.summaryValue, styles.emiSummaryValue]}>
+                  <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
+                    Monthly EMI
+                  </Text>
+                  <Text style={[styles.summaryValue, { color: palette.brandPrimary }]}>
                     {formatPaise(totalMonthlyEmiPaise)}
                   </Text>
                 </View>
@@ -311,23 +333,36 @@ export default function LoansScreen() {
               {/* Active Loans List */}
               <View style={styles.loansSection}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={styles.sectionTitle}>REGISTERED LOANS</Text>
-                  <Text style={styles.sectionSubCount}>
-                    {activeLoans.length} Active Accounts
+                  <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+                    Your loans
+                  </Text>
+                  <Text style={[styles.sectionSubCount, { color: palette.textSecondary }]}>
+                    {activeLoans.length} active
                   </Text>
                 </View>
 
                 {loans.length === 0 ? (
-                  <View style={styles.emptyLoansCard}>
-                    <Text style={styles.emptyIcon}>🏦</Text>
-                    <Text style={styles.emptyTitle}>No Loan Facilities Active</Text>
-                    <Text style={styles.emptySub}>
-                      Commission your auto, home, education, gold or personal loans for automated amortization tracking and prepayment optimization.
+                  <View
+                    style={[
+                      styles.emptyLoansCard,
+                      {
+                        backgroundColor: palette.bgSurface,
+                        borderColor: palette.borderHairline,
+                      },
+                    ]}>
+                    <View style={[styles.emptyIconWrap, { backgroundColor: palette.bgSubtle }]}>
+                      <Landmark color={palette.textSecondary} size={24} strokeWidth={1.75} />
+                    </View>
+                    <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
+                      No loans added
+                    </Text>
+                    <Text style={[styles.emptySub, { color: palette.textSecondary }]}>
+                      Add your home, auto, gold, or personal loans to track EMIs and plan prepayments.
                     </Text>
                     <Pressable
                       onPress={() => router.push('/loan-form')}
-                      style={styles.emptyAddBtn}>
-                      <Text style={styles.emptyAddText}>＋ Add Your First Loan</Text>
+                      style={[styles.emptyAddBtn, { backgroundColor: palette.brandPrimary }]}>
+                      <Text style={styles.emptyAddText}>Add first loan</Text>
                     </Pressable>
                   </View>
                 ) : (
@@ -344,45 +379,56 @@ export default function LoansScreen() {
                 )}
               </View>
 
-              {/* Avalanche vs Snowball Power Tool Dock */}
-              <View style={styles.payoffCard}>
-                <View style={styles.payoffHeader}>
-                  <Text style={styles.payoffBadge}>🚀 DEBT ACCELERATOR</Text>
-                  <Text style={styles.payoffTitle}>
-                    Snowball vs. Avalanche Comparison
+              {/* Payoff Strategy Guide */}
+              {loans.length > 0 ? (
+                <View
+                  style={[
+                    styles.payoffCard,
+                    {
+                      backgroundColor: palette.bgSurface,
+                      borderColor: palette.borderHairline,
+                    },
+                  ]}>
+                  <Text style={[styles.payoffTitle, { color: palette.textPrimary }]}>
+                    Smart payoff strategies
                   </Text>
-                </View>
 
-                <View style={styles.payoffCompareRow}>
-                  <View style={styles.payoffCol}>
-                    <Text style={styles.payoffColLabel}>AVALANCHE (MAX SAVINGS)</Text>
-                    <Text style={styles.payoffSavingsText}>
-                      Save {formatPaise(payoffComparison.interestSavedWithAvalanchePaise)}
-                    </Text>
-                    <Text style={styles.payoffColSub}>
-                      {topAvalancheDesc}
-                    </Text>
+                  <View style={styles.payoffCompareRow}>
+                    <View style={styles.payoffCol}>
+                      <Text style={[styles.payoffColLabel, { color: palette.textSecondary }]}>
+                        Avalanche (save most)
+                      </Text>
+                      <Text style={[styles.payoffSavingsText, { color: palette.incomePositive }]}>
+                        Save {formatPaise(payoffComparison.interestSavedWithAvalanchePaise)}
+                      </Text>
+                      <Text style={[styles.payoffColSub, { color: palette.textSecondary }]}>
+                        {topAvalancheDesc}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={[styles.payoffDivider, { backgroundColor: palette.borderHairline }]}
+                    />
+
+                    <View style={styles.payoffCol}>
+                      <Text style={[styles.payoffColLabel, { color: palette.textSecondary }]}>
+                        Snowball (quick wins)
+                      </Text>
+                      <Text style={[styles.payoffSnowballText, { color: palette.brandPrimary }]}>
+                        Clear small loans first
+                      </Text>
+                      <Text style={[styles.payoffColSub, { color: palette.textSecondary }]}>
+                        Pays off smallest balances first to build momentum
+                      </Text>
+                    </View>
                   </View>
-
-                  <View style={styles.payoffDivider} />
-
-                  <View style={styles.payoffCol}>
-                    <Text style={styles.payoffColLabel}>SNOWBALL (QUICK WINS)</Text>
-                    <Text style={styles.payoffSnowballText}>
-                      Fastest single payoff
-                    </Text>
-                    <Text style={styles.payoffColSub}>
-                      Clears small balances first to build momentum
-                    </Text>
-                  </View>
                 </View>
-              </View>
+              ) : null}
             </>
           )}
         </Animated.View>
       </ScrollView>
 
-      {/* Prepayment Simulator Modal */}
       <PrepaymentSimulatorModal
         visible={selectedLoanForPrepay !== null}
         loan={selectedLoanForPrepay}
@@ -390,14 +436,12 @@ export default function LoansScreen() {
         onApplyPrepayment={handleApplyPrepayment}
       />
 
-      {/* Amortisation Schedule Modal */}
       <AmortisationModal
         visible={selectedLoanForSchedule !== null}
         loan={selectedLoanForSchedule}
         onClose={() => setSelectedLoanForSchedule(null)}
       />
 
-      {/* Tesla HUD Feedback Modal */}
       <TeslaHudModal
         visible={hudModal.visible}
         title={hudModal.title}
@@ -414,146 +458,103 @@ export default function LoansScreen() {
 const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
-    backgroundColor: '#07090E',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
   },
   contentWrapper: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: Spacing.three,
+    gap: 14,
   },
   headerBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 4,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '700',
     letterSpacing: -0.5,
   },
-  localVaultRow: {
+  headerSub: {
+    fontSize: 13,
+  },
+  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
+    gap: 8,
   },
-  greenPulse: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#00E676',
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
   },
-  localVaultText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#65738E',
-    letterSpacing: 0.8,
-  },
-  addLoanBtn: {
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
-  },
-  addLoanBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#00F0FF',
+  addBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   homeBackBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  homeBackText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#8E9BB0',
-  },
-  viewSwitcherBar: {
-    flexDirection: 'row',
-    backgroundColor: '#0D111A',
-    borderRadius: 14,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 6,
-  },
-  switcherTab: {
-    flex: 1,
-    paddingVertical: 9,
     alignItems: 'center',
-    borderRadius: 10,
+    justifyContent: 'center',
   },
-  switcherTabActive: {
-    backgroundColor: 'rgba(255, 184, 0, 0.15)',
-    borderWidth: 1,
-    borderColor: '#FFB800',
+  segmentedBar: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    padding: 3,
+    gap: 4,
   },
-  switcherTabActiveCalendar: {
-    backgroundColor: 'rgba(0, 240, 255, 0.15)',
-    borderWidth: 1,
-    borderColor: '#00F0FF',
+  segmentBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 9,
   },
-  switcherTabText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#8E9BB0',
+  segmentText: {
+    fontSize: 13,
+    fontWeight: '500',
   },
-  switcherTabTextActive: {
-    color: '#FFB800',
-    fontWeight: '800',
-  },
-  switcherTabTextActiveCalendar: {
-    color: '#00F0FF',
-    fontWeight: '800',
+  segmentTextActive: {
+    fontWeight: '600',
   },
   summaryCard: {
     flexDirection: 'row',
-    backgroundColor: '#0D111A',
-    borderRadius: 20,
+    borderRadius: 18,
+    borderWidth: 1,
     padding: 16,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
   },
   summaryCol: {
     flex: 1,
-    alignItems: 'center',
     gap: 3,
   },
   summaryDivider: {
     width: 1,
-    height: 32,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    marginHorizontal: 14,
   },
   summaryLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 0.8,
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   summaryValue: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  emiSummaryValue: {
-    color: '#FFB800',
+    fontSize: 18,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   loansSection: {
     gap: 12,
@@ -562,101 +563,86 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
   sectionTitle: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 1,
+    fontSize: 16,
+    fontWeight: '700',
   },
   sectionSubCount: {
-    fontSize: 10.5,
-    color: '#65738E',
+    fontSize: 13,
+  },
+  emptyLoansCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 28,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyIconWrap: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  emptySub: {
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  emptyAddBtn: {
+    marginTop: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  emptyAddText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   payoffCard: {
-    backgroundColor: '#0D111A',
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1.2,
-    borderColor: 'rgba(0, 240, 255, 0.25)',
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
     gap: 12,
   },
-  payoffHeader: {
-    gap: 3,
-  },
-  payoffBadge: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#00F0FF',
-    letterSpacing: 1,
-  },
   payoffTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
   payoffCompareRow: {
     flexDirection: 'row',
-    backgroundColor: '#07090E',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    gap: 12,
   },
   payoffCol: {
     flex: 1,
-    gap: 3,
+    gap: 4,
   },
   payoffDivider: {
     width: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    marginHorizontal: 12,
   },
   payoffColLabel: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: '600',
   },
   payoffSavingsText: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#00E676',
+    fontSize: 15,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   payoffSnowballText: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#FFB800',
   },
   payoffColSub: {
-    fontSize: 9.5,
-    color: '#8E9BB0',
-    lineHeight: 13,
+    fontSize: 12,
+    lineHeight: 17,
   },
-  emptyLoansCard: {
-    backgroundColor: '#0D111A',
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(0, 240, 255, 0.3)',
-    padding: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginVertical: 8,
-  },
-  emptyIcon: { fontSize: 32 },
-  emptyTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  emptySub: { color: '#8A96AD', fontSize: 12, textAlign: 'center', lineHeight: 18 },
-  emptyAddBtn: {
-    marginTop: 8,
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    borderWidth: 1,
-    borderColor: '#00F0FF',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  emptyAddText: { color: '#00F0FF', fontSize: 13, fontWeight: '800' },
 });

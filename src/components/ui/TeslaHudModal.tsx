@@ -1,5 +1,17 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  Lock,
+  Mic,
+  ScanLine,
+  Trash2,
+  X,
+} from 'lucide-react-native';
+
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 export interface TeslaHudModalProps {
   visible: boolean;
@@ -12,17 +24,43 @@ export interface TeslaHudModalProps {
   onClose: () => void;
 }
 
+function renderContextualIcon(icon: string | undefined, color: string) {
+  if (icon === '✓' || icon === '🏦') {
+    return <CheckCircle2 color={color} size={28} strokeWidth={2} />;
+  }
+  if (icon === '⚠' || icon === '⚠️') {
+    return <AlertTriangle color={color} size={28} strokeWidth={2} />;
+  }
+  if (icon === '🔒') {
+    return <Lock color={color} size={28} strokeWidth={2} />;
+  }
+  if (icon === '🎙️') {
+    return <Mic color={color} size={28} strokeWidth={2} />;
+  }
+  if (icon === '📸') {
+    return <ScanLine color={color} size={28} strokeWidth={2} />;
+  }
+  if (icon === '🗑️') {
+    return <Trash2 color={color} size={28} strokeWidth={2} />;
+  }
+  return <Info color={color} size={28} strokeWidth={2} />;
+}
+
 export function TeslaHudModal({
   visible,
   title,
   subtitle,
-  icon = '⚡',
-  badge = 'TELEMETRY NOTIFICATION',
-  accentColor = '#00F0FF',
-  buttonText = 'ACKNOWLEDGE // CLOSE',
+  icon,
+  badge,
+  accentColor,
+  buttonText = 'Got it',
   onClose,
 }: TeslaHudModalProps) {
+  const { palette } = useAppTheme();
+
   if (!visible) return null;
+
+  const resolvedAccent = accentColor || palette.brandPrimary;
 
   return (
     <Modal
@@ -30,60 +68,66 @@ export function TeslaHudModal({
       animationType="fade"
       transparent
       onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={styles.modalOverlay}>
+      <Pressable
+        onPress={onClose}
+        style={[styles.overlay, { backgroundColor: palette.bgModalOverlay }]}>
         <Pressable
           onPress={(e) => e.stopPropagation()}
-          style={[styles.cockpitCard, { borderColor: accentColor }]}>
-          {/* Top Status Bar */}
-          <View style={styles.headerBar}>
-            <View style={styles.badgePill}>
-              <View style={[styles.statusDot, { backgroundColor: accentColor }]} />
-              <Text style={styles.badgeText}>{badge}</Text>
-            </View>
+          style={[
+            styles.dialogCard,
+            {
+              backgroundColor: palette.bgSurface,
+              borderColor: palette.borderHairline,
+              shadowColor: palette.shadowColor,
+            },
+          ]}>
+          {/* Top Bar */}
+          <View style={styles.headerRow}>
+            {badge ? (
+              <Text style={[styles.badgeText, { color: palette.textSecondary }]}>
+                {badge}
+              </Text>
+            ) : (
+              <View />
+            )}
 
-            <Pressable onPress={onClose} style={styles.closeHit} hitSlop={10}>
-              <Text style={styles.closeX}>✕</Text>
+            <Pressable
+              onPress={onClose}
+              style={[styles.closeBtn, { backgroundColor: palette.bgSubtle }]}
+              hitSlop={10}>
+              <X color={palette.textSecondary} size={16} strokeWidth={2} />
             </Pressable>
           </View>
 
-          {/* Central Hero Glyph */}
-          <View style={styles.heroSection}>
+          {/* Icon + Copy */}
+          <View style={styles.bodySection}>
             <View
               style={[
-                styles.iconAura,
-                {
-                  borderColor: accentColor,
-                  backgroundColor: `${accentColor}18`,
-                  shadowColor: accentColor,
-                },
+                styles.iconBadge,
+                { backgroundColor: `${resolvedAccent}18` },
               ]}>
-              <Text style={styles.iconGlyph}>{icon}</Text>
+              {renderContextualIcon(icon, resolvedAccent)}
             </View>
 
-            <Text style={styles.titleText}>{title}</Text>
-            {subtitle ? <Text style={styles.subtitleText}>{subtitle}</Text> : null}
-          </View>
-
-          {/* Security / System Footer Seal */}
-          <View style={styles.securitySeal}>
-            <Text style={styles.securityText}>
-              🔒 KASUPILOT SECURE RUNTIME • ZERO CLOUD SYNC
+            <Text style={[styles.titleText, { color: palette.textPrimary }]}>
+              {title}
             </Text>
+            {subtitle ? (
+              <Text style={[styles.subtitleText, { color: palette.textSecondary }]}>
+                {subtitle}
+              </Text>
+            ) : null}
           </View>
 
-          {/* Tesla Action Command Button */}
+          {/* Primary Action Button */}
           <Pressable
             onPress={onClose}
             style={({ pressed }) => [
-              styles.actionButton,
-              { backgroundColor: accentColor },
-              pressed && styles.actionButtonPressed,
+              styles.primaryBtn,
+              { backgroundColor: resolvedAccent },
+              pressed && styles.btnPressed,
             ]}>
-            <Text
-              style={[
-                styles.actionButtonText,
-                { color: accentColor === '#FFFFFF' ? '#07090E' : '#07090E' },
-              ]}>
+            <Text style={[styles.primaryBtnText, { color: '#FFFFFF' }]}>
               {buttonText}
             </Text>
           </Pressable>
@@ -94,132 +138,76 @@ export function TeslaHudModal({
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.82)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 22,
+    paddingHorizontal: 24,
   },
-  cockpitCard: {
+  dialogCard: {
     width: '100%',
-    maxWidth: 390,
-    backgroundColor: '#0D111A',
-    borderRadius: 24,
-    padding: 22,
-    borderWidth: 1.5,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.7,
-    shadowRadius: 28,
-    elevation: 20,
+    maxWidth: 372,
+    borderRadius: 22,
+    padding: 20,
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.14,
+    shadowRadius: 24,
+    elevation: 12,
     gap: 16,
   },
-  headerBar: {
+  headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
   badgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: '600',
   },
-  closeHit: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+  closeBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeX: {
-    fontSize: 12,
-    color: '#8E9BB0',
-    fontWeight: '700',
-  },
-  heroSection: {
+  bodySection: {
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
+    gap: 10,
+    paddingHorizontal: 6,
   },
-  iconAura: {
-    width: 64,
-    height: 64,
-    borderRadius: 22,
-    borderWidth: 1.5,
+  iconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 14,
-    elevation: 6,
-  },
-  iconGlyph: {
-    fontSize: 30,
   },
   titleText: {
     fontSize: 18,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontWeight: '700',
     textAlign: 'center',
     letterSpacing: -0.3,
   },
   subtitleText: {
-    fontSize: 13,
-    color: '#8E9BB0',
+    fontSize: 14,
     textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: 8,
+    lineHeight: 20,
   },
-  securitySeal: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 10,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  securityText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#65738E',
-    letterSpacing: 0.8,
-  },
-  actionButton: {
-    paddingVertical: 13,
+  primaryBtn: {
     borderRadius: 14,
+    paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 4,
   },
-  actionButtonPressed: {
+  btnPressed: {
     opacity: 0.85,
-    transform: [{ scale: 0.98 }],
+    transform: [{ scale: 0.99 }],
   },
-  actionButtonText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
+  primaryBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

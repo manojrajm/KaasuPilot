@@ -1,8 +1,7 @@
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Animated,
-  Platform,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
@@ -27,6 +26,7 @@ import { VideoSplashOverlay } from '@/components/video-splash';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { Transaction } from '@/domain/types';
 import { useAccounts } from '@/hooks/useAccounts';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { AlertItem, TransactionItem, useHomeDashboard } from '@/hooks/useHomeDashboard';
 import { monthlyAutomationService } from '@/services/monthlyAutomationService';
 import { formatShortDate } from '@/utils/date';
@@ -35,7 +35,8 @@ export default function HomeScreen() {
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const heroWidth = Math.min(width - Spacing.four * 2, MaxContentWidth, 380);
+  const { palette } = useAppTheme();
+  const heroWidth = Math.min(width - Spacing.three * 2, MaxContentWidth, 420);
   const { accounts, byId: accountsById } = useAccounts();
 
   const [showVideoModal, setShowVideoModal] = useState(false);
@@ -43,7 +44,6 @@ export default function HomeScreen() {
   const [showSmsModal, setShowSmsModal] = useState(false);
   const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null);
 
-  // Tesla HUD Modal state
   const [hudModal, setHudModal] = useState<{
     visible: boolean;
     title: string;
@@ -62,7 +62,6 @@ export default function HomeScreen() {
   }, []);
 
   const {
-    loading,
     profile,
     salaryCard,
     cycle,
@@ -92,45 +91,50 @@ export default function HomeScreen() {
     dismissSms,
   } = useHomeDashboard();
 
-  // Entrance Transition
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(14)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(12));
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }),
     ]).start();
   }, [fadeAnim, slideAnim]);
 
   useEffect(() => {
-    // Check and auto-generate previous month's expenditure report if due
     monthlyAutomationService.checkAndGenerateMonthlyReport().catch((err) => {
       console.warn('[Home] Monthly report automation error:', err);
     });
   }, []);
 
-  const handleAlertPress = useCallback((alert: AlertItem) => {
-    const isWarning = alert.severity === 'warning';
-    const isAlert = alert.severity === 'alert';
-    setHudModal({
-      visible: true,
-      title: alert.title,
-      subtitle: alert.subtitle || 'Anomaly detected in transaction pattern.',
-      icon: isAlert ? '⚠️' : isWarning ? '🏦' : 'ℹ️',
-      badge: isAlert ? 'ANOMALY ALERT // SPEND SPIKE' : 'SCHEDULED EMI TELEMETRY',
-      accentColor: isAlert ? '#FF3B30' : isWarning ? '#FFB800' : '#00F0FF',
-      buttonText: 'ACKNOWLEDGE TELEMETRY',
-    });
-  }, []);
+  const handleAlertPress = useCallback(
+    (alert: AlertItem) => {
+      const isWarning = alert.severity === 'warning';
+      const isAlert = alert.severity === 'alert';
+      setHudModal({
+        visible: true,
+        title: alert.title,
+        subtitle: alert.subtitle || 'Please review this recent activity.',
+        icon: isAlert ? '⚠️' : isWarning ? '🏦' : 'ℹ️',
+        badge: isAlert ? 'Spending alert' : 'Upcoming bill',
+        accentColor: isAlert
+          ? palette.alertCrimson
+          : isWarning
+          ? palette.cautionAmber
+          : palette.brandPrimary,
+        buttonText: 'Got it',
+      });
+    },
+    [palette.alertCrimson, palette.brandPrimary, palette.cautionAmber]
+  );
 
   const handleTransactionPress = useCallback(
     (item: TransactionItem) => {
@@ -147,25 +151,25 @@ export default function HomeScreen() {
     if (result.ok) {
       setHudModal({
         visible: true,
-        title: 'EMI Repayment Logged',
-        subtitle: `Recorded the ${loanName} instalment.\nSaved in ledger and balance reconciled.`,
-        icon: '🏦',
-        badge: 'LOAN TELEMETRY RECONCILED',
-        accentColor: '#00E676',
-        buttonText: 'CONTINUE COCKPIT',
+        title: 'EMI payment recorded',
+        subtitle: `Recorded your ${loanName} instalment and updated your balance.`,
+        icon: '✓',
+        badge: 'Payment saved',
+        accentColor: palette.incomePositive,
+        buttonText: 'Done',
       });
     } else {
       setHudModal({
         visible: true,
-        title: 'EMI Payment Failed',
+        title: 'Could not record payment',
         subtitle: result.reason,
         icon: '⚠️',
-        badge: 'LOAN UPDATE BLOCKED',
-        accentColor: '#FF3B30',
-        buttonText: 'CLOSE',
+        badge: 'Action needed',
+        accentColor: palette.alertCrimson,
+        buttonText: 'Close',
       });
     }
-  }, [markEmiPaid, nextEmi]);
+  }, [markEmiPaid, nextEmi, palette.alertCrimson, palette.incomePositive]);
 
   const handleAddManual = useCallback(() => {
     setShowAddModal(true);
@@ -174,31 +178,31 @@ export default function HomeScreen() {
   const handleVoiceEntry = useCallback(() => {
     setHudModal({
       visible: true,
-      title: 'Voice NLU Activated',
+      title: 'Voice entry',
       subtitle:
-        'Listening in offline mode...\nTry speaking: "Swiggy two hundred fifty food" or "Salary credited forty thousand"',
+        'Try saying: "Swiggy 250 for lunch" or "Salary credited 68,000". Voice recognition runs privately on your phone.',
       icon: '🎙️',
-      badge: 'ON-DEVICE SPEECH PARSER',
-      accentColor: '#00F0FF',
-      buttonText: 'START RECORDING',
+      badge: 'Voice input',
+      accentColor: palette.brandPrimary,
+      buttonText: 'Got it',
     });
-  }, []);
+  }, [palette.brandPrimary]);
 
   const handleScanOcr = useCallback(() => {
     setHudModal({
       visible: true,
-      title: 'Receipt OCR Scanner',
+      title: 'Receipt scanner',
       subtitle:
-        'On-device camera ML Kit engine ready.\nExtracting merchant name, total amount, taxes and date from bill.',
+        'Scan any paper bill or receipt to automatically fill in the merchant name, date, and total amount.',
       icon: '📸',
-      badge: 'MACHINE VISION OCR ENGINE',
-      accentColor: '#BF5AF2',
-      buttonText: 'OPEN SCANNER',
+      badge: 'Receipt scan',
+      accentColor: palette.brandPrimary,
+      buttonText: 'Got it',
     });
-  }, []);
+  }, [palette.brandPrimary]);
 
   return (
-    <View style={styles.screenContainer}>
+    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
       {showVideoModal && (
         <VideoSplashOverlay onFinish={() => setShowVideoModal(false)} />
       )}
@@ -209,7 +213,7 @@ export default function HomeScreen() {
           styles.scrollContent,
           {
             paddingTop: Math.max(safeAreaInsets.top, Spacing.three),
-            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.six + 36,
+            paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.four,
           },
         ]}
         nestedScrollEnabled={true}
@@ -223,26 +227,25 @@ export default function HomeScreen() {
               transform: [{ translateY: slideAnim }],
             },
           ]}>
-          {/* Top Navigation & Status Bar */}
           <HomeTopBar
+            userName={profile.name}
             onPressMenu={() => router.push('/profile')}
             onPressAnalytics={() => router.push('/explore')}
             onPressLock={() => {
               setHudModal({
                 visible: true,
-                title: 'App Vault Secured',
+                title: 'Your data is protected',
                 subtitle:
-                  'Biometric on-device encryption active.\nZero telemetry leaves this device. 100% offline financial privacy.',
+                  'Biometric lock and on-device encryption keep your finances private on this phone.',
                 icon: '🔒',
-                badge: 'HARDWARE VAULT LOCK',
-                accentColor: '#FFB800',
-                buttonText: 'ACKNOWLEDGE & LOCK',
+                badge: 'Security status',
+                accentColor: palette.brandPrimary,
+                buttonText: 'Done',
               });
             }}
             onPressSettings={() => router.push('/profile')}
           />
 
-          {/* Rollover Prompt on Salary Day */}
           {pendingRollover ? (
             <SalaryRolloverCard
               previousBalancePaise={pendingRollover.previousBalancePaise}
@@ -251,14 +254,12 @@ export default function HomeScreen() {
             />
           ) : null}
 
-          {/* Actionable Alerts (EMI Due, Overspend) */}
           <AlertsTelemetry
             alerts={alerts}
             onDismiss={dismissAlert}
             onPressAlert={handleAlertPress}
           />
 
-          {/* Primary Available Balance Hero Card (D4, D5) */}
           <SalaryBalanceHero
             salaryCard={salaryCard}
             userName={profile.name}
@@ -275,7 +276,6 @@ export default function HomeScreen() {
             width={heroWidth}
           />
 
-          {/* Spending Burn Rate & Runway Telemetry Gauge */}
           {spendingVelocity && salaryPaise > 0 ? (
             <SpendingVelocityGauge
               telemetry={spendingVelocity}
@@ -283,7 +283,6 @@ export default function HomeScreen() {
             />
           ) : null}
 
-          {/* Quick Action Dock */}
           <QuickActionDock
             onPressAddManual={handleAddManual}
             onPressVoice={handleVoiceEntry}
@@ -293,7 +292,6 @@ export default function HomeScreen() {
             smsPendingCount={smsPendingCount}
           />
 
-          {/* Pro-Level Live Bank SMS Radar Card */}
           <LiveSmsRadarCard
             pendingTransactions={pendingSmsTransactions}
             accountsById={accountsById}
@@ -306,7 +304,6 @@ export default function HomeScreen() {
             }}
           />
 
-          {/* Next EMI Cockpit (Only if upcoming EMI exists) */}
           {nextEmi ? (
             <LoanCockpitCard
               nextEmi={nextEmi}
@@ -316,7 +313,6 @@ export default function HomeScreen() {
             />
           ) : null}
 
-          {/* Recent Transactions Feed */}
           <RecentTransactionsFeed
             transactions={transactions}
             onPressViewAll={() => router.push('/transactions')}
@@ -325,7 +321,6 @@ export default function HomeScreen() {
         </Animated.View>
       </ScrollView>
 
-      {/* Cockpit HUD Notification & Feedback Modal */}
       <TeslaHudModal
         visible={hudModal.visible}
         title={hudModal.title}
@@ -337,7 +332,6 @@ export default function HomeScreen() {
         onClose={closeHudModal}
       />
 
-      {/* Manual entry, saved straight to the on-device ledger */}
       <AddTransactionModal
         visible={showAddModal}
         onClose={() => setShowAddModal(false)}
@@ -355,7 +349,6 @@ export default function HomeScreen() {
         }}
       />
 
-      {/* Transaction Inspection & Deletion Sheet */}
       <TransactionDetailModal
         visible={selectedDetailTx !== null}
         transaction={selectedDetailTx}
@@ -365,19 +358,18 @@ export default function HomeScreen() {
           const deleted = await deleteTransaction(id);
           setHudModal({
             visible: true,
-            title: deleted ? 'Transaction Removed' : 'Transaction Not Found',
+            title: deleted ? 'Transaction deleted' : 'Transaction not found',
             subtitle: deleted
-              ? 'The record has been permanently deleted from this device.'
-              : 'This record was already removed.',
+              ? 'This entry has been removed from your records.'
+              : 'This record was already deleted.',
             icon: '🗑️',
-            badge: 'VAULT PURGE COMPLETE',
-            accentColor: '#FF3B30',
-            buttonText: 'CLOSE',
+            badge: 'Updated',
+            accentColor: palette.alertCrimson,
+            buttonText: 'Done',
           });
         }}
       />
 
-      {/* SMS Intelligence Review Modal */}
       <SmsReviewModal
         visible={showSmsModal}
         onClose={() => setShowSmsModal(false)}
@@ -394,18 +386,17 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
-    backgroundColor: '#07090E',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
   },
   contentWrapper: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: Spacing.four,
+    gap: 14,
   },
 });

@@ -1,8 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Calendar, CreditCard, Globe, IndianRupee } from 'lucide-react-native';
 
 import { formatPaise } from '@/domain/money/format';
 import { UserProfile } from '@/domain/profile/types';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface FinancialTelemetryCardProps {
   profile: UserProfile;
@@ -21,75 +23,117 @@ export function FinancialTelemetryCard({
   salaryAccountName,
   onEdit,
 }: FinancialTelemetryCardProps) {
+  const { palette } = useAppTheme();
+
   return (
-    <View style={styles.card}>
+    <View style={styles.sectionBlock}>
       <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>FINANCIAL TELEMETRY</Text>
+        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+          Salary & budget cycle
+        </Text>
         <Pressable onPress={onEdit} hitSlop={10}>
-          <Text style={styles.editText}>Edit</Text>
+          <Text style={[styles.editText, { color: palette.brandPrimary }]}>Edit</Text>
         </Pressable>
       </View>
 
-      <View style={styles.metricsContainer}>
-        {/* Metric 1: Monthly Salary */}
-        <View style={styles.metricRow}>
-          <View style={styles.metricLeft}>
-            <Text style={styles.metricIcon}>💰</Text>
-            <View>
-              <Text style={styles.metricLabel}>MONTHLY SALARY</Text>
-              <Text style={styles.metricSub}>Credited automatically on salary cycle</Text>
+      <View
+        style={[
+          styles.groupedCard,
+          {
+            backgroundColor: palette.bgSurface,
+            borderColor: palette.borderHairline,
+            shadowColor: palette.shadowColor,
+          },
+        ]}>
+        {/* Row 1: Monthly Salary */}
+        <View style={styles.row}>
+          <View style={styles.rowLeft}>
+            <View style={[styles.iconBox, { backgroundColor: palette.incomeSoft }]}>
+              <IndianRupee color={palette.incomePositive} size={17} strokeWidth={2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                Monthly salary
+              </Text>
+              <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                Auto-added every cycle
+              </Text>
             </View>
           </View>
-          <Text style={styles.incomeValue}>
+          <Text style={[styles.incomeValue, { color: palette.incomePositive }]}>
             {formatPaise(profile.monthlyIncomePaise)}
           </Text>
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: palette.borderHairline }]} />
 
-        {/* Metric 2: Salary Day */}
-        <View style={styles.metricRow}>
-          <View style={styles.metricLeft}>
-            <Text style={styles.metricIcon}>🗓️</Text>
-            <View>
-              <Text style={styles.metricLabel}>SALARY CYCLE DATE</Text>
-              <Text style={styles.metricSub}>Monthly cycle rollover day</Text>
+        {/* Row 2: Salary Cycle Date */}
+        <View style={styles.row}>
+          <View style={styles.rowLeft}>
+            <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+              <Calendar color={palette.textPrimary} size={17} strokeWidth={1.9} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                Salary credit day
+              </Text>
+              <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                Monthly cycle start date
+              </Text>
             </View>
           </View>
-          <View style={styles.dayBadge}>
-            <Text style={styles.dayText}>{getOrdinal(profile.salaryDayOfMonth)} of Month</Text>
+          <View style={[styles.dayBadge, { backgroundColor: palette.bgSubtle }]}>
+            <Text style={[styles.dayText, { color: palette.textPrimary }]}>
+              {getOrdinal(profile.salaryDayOfMonth)}
+            </Text>
           </View>
         </View>
 
-        {/* Metric 3: Salary Account (if assigned) */}
+        {/* Row 3: Salary Account */}
         {salaryAccountName ? (
           <>
-            <View style={styles.divider} />
-            <View style={styles.metricRow}>
-              <View style={styles.metricLeft}>
-                <Text style={styles.metricIcon}>💳</Text>
-                <View>
-                  <Text style={styles.metricLabel}>CREDITED TO ACCOUNT</Text>
-                  <Text style={styles.metricSub}>Designated salary destination</Text>
+            <View style={[styles.divider, { backgroundColor: palette.borderHairline }]} />
+            <View style={styles.row}>
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+                  <CreditCard color={palette.textPrimary} size={17} strokeWidth={1.9} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                    Credited account
+                  </Text>
+                  <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                    Primary salary account
+                  </Text>
                 </View>
               </View>
-              <Text style={styles.formatValue}>{salaryAccountName}</Text>
+              <Text style={[styles.rightText, { color: palette.textPrimary }]}>
+                {salaryAccountName}
+              </Text>
             </View>
           </>
         ) : null}
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: palette.borderHairline }]} />
 
-        {/* Metric 4: Number Format */}
-        <View style={styles.metricRow}>
-          <View style={styles.metricLeft}>
-            <Text style={styles.metricIcon}>🇮🇳</Text>
-            <View>
-              <Text style={styles.metricLabel}>CURRENCY DENOMINATION</Text>
-              <Text style={styles.metricSub}>Standard Indian format</Text>
+        {/* Row 4: Currency Format */}
+        <View style={styles.row}>
+          <View style={styles.rowLeft}>
+            <View style={[styles.iconBox, { backgroundColor: palette.bgSubtle }]}>
+              <Globe color={palette.textPrimary} size={17} strokeWidth={1.9} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                Number format
+              </Text>
+              <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                Indian currency style
+              </Text>
             </View>
           </View>
-          <Text style={styles.formatValue}>₹ Lakhs / Crores</Text>
+          <Text style={[styles.rightText, { color: palette.textSecondary }]}>
+            ₹ Lakhs / Crores
+          </Text>
         </View>
       </View>
     </View>
@@ -97,89 +141,80 @@ export function FinancialTelemetryCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#0D111A',
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 12,
+  sectionBlock: {
+    gap: 8,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
   },
   sectionTitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 1.2,
+    fontSize: 13,
+    fontWeight: '600',
   },
   editText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#00F0FF',
+    fontSize: 13.5,
+    fontWeight: '600',
   },
-  metricsContainer: {
-    backgroundColor: '#07090E',
-    borderRadius: 16,
-    padding: 14,
+  groupedCard: {
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  metricRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 12,
   },
-  metricLeft: {
+  rowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    flex: 1,
   },
-  metricIcon: {
-    fontSize: 18,
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  metricLabel: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 0.6,
+  rowTitle: {
+    fontSize: 14.5,
+    fontWeight: '600',
   },
-  metricSub: {
-    fontSize: 9,
-    color: '#65738E',
-    marginTop: 1,
+  rowSub: {
+    fontSize: 12.5,
   },
   incomeValue: {
     fontSize: 15,
-    fontWeight: '900',
-    color: '#00E676',
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   dayBadge: {
-    backgroundColor: 'rgba(255, 184, 0, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 184, 0, 0.3)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   dayText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FFB800',
+    fontSize: 12.5,
+    fontWeight: '600',
   },
-  formatValue: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
+  rightText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   divider: {
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    marginVertical: 4,
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 62,
   },
 });
