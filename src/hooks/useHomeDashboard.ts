@@ -8,13 +8,13 @@ import { CycleSnapshot, salaryRepo } from '@/data/repositories/salaryRepo';
 import { settingsRepo } from '@/data/repositories/settingsRepo';
 import { transactionRepo } from '@/data/repositories/transactionRepo';
 import { DEFAULT_CATEGORIES } from '@/data/seed/defaultCategories';
-import { calculateSpendingVelocity, SpendingVelocityTelemetry } from '@/domain/budget/spendingVelocity';
+import { calculateSpendingVelocity } from '@/domain/budget/spendingVelocity';
 import { calculateLoanHealthScore } from '@/domain/loans/loanHealth';
 import { nextDueDate } from '@/domain/loans/schedule';
 import { formatPaise } from '@/domain/money/format';
 import { Paise } from '@/domain/money/paise';
-import { DEFAULT_PROFILE, SalaryState, UserProfile } from '@/domain/profile/types';
-import { Account, Category, Loan, Transaction } from '@/domain/types';
+import { DEFAULT_PROFILE, UserProfile } from '@/domain/profile/types';
+import { Account, Category, Loan, Transaction, TransactionEntryKind } from '@/domain/types';
 import {
   daysBetween,
   formatRelativeDateTime,
@@ -49,6 +49,7 @@ export interface TransactionItem {
   merchant: string;
   category: string;
   direction: 'debit' | 'credit';
+  entryKind: TransactionEntryKind;
   amountPaise: Paise;
   dateStr: string;
   icon: string;
@@ -63,11 +64,19 @@ function toTransactionItem(
   const category =
     categoriesMap[tx.categoryId] ||
     DEFAULT_CATEGORIES.find((c) => c.id === tx.categoryId);
+  const entryKind: TransactionEntryKind = tx.entryKind ?? 'standard';
+  const categoryLabel =
+    entryKind === 'split_receivable'
+      ? 'Friends owe you'
+      : entryKind === 'split_settlement'
+      ? 'Split repayment'
+      : category?.name ?? 'Uncategorised';
   return {
     id: tx.id,
     merchant: tx.merchant,
-    category: category?.name ?? 'Uncategorised',
+    category: categoryLabel,
     direction: tx.direction,
+    entryKind,
     amountPaise: tx.amountPaise,
     dateStr: formatRelativeDateTime(tx.txnDate),
     icon: category?.emoji ?? '📦',

@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SplitExistingTxnModal } from '@/components/split/SplitExistingTxnModal';
 import { Category3DIcon } from '@/components/ui/Category3DIcon';
 import { DEFAULT_CATEGORIES } from '@/data/seed/defaultCategories';
 import { useCategories } from '@/hooks/useCategories';
@@ -32,10 +33,12 @@ export function TransactionDetailModal({
   const { byId: accountsById } = useAccounts();
   const { byId: categoriesById } = useCategories();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [showSplitModal, setShowSplitModal] = useState(false);
 
   if (!visible || !transaction) return null;
 
   const isIncome = transaction.direction === 'credit';
+  const canSplit = !isIncome && (transaction.entryKind ?? 'standard') === 'standard';
   const category =
     categoriesById[transaction.categoryId] ||
     DEFAULT_CATEGORIES[0];
@@ -184,6 +187,15 @@ export function TransactionDetailModal({
             </View>
           </View>
 
+          {/* Split Action for Confirmed / SMS Debit Transactions */}
+          {canSplit ? (
+            <Pressable
+              onPress={() => setShowSplitModal(true)}
+              style={({ pressed }) => [styles.splitActionBtn, pressed && styles.btnPressed]}>
+              <Text style={styles.splitActionBtnText}>Split this bill with friends</Text>
+            </Pressable>
+          ) : null}
+
           {/* Action Row: Close vs Delete Transaction */}
           <View style={styles.actionRow}>
             <Pressable
@@ -213,6 +225,17 @@ export function TransactionDetailModal({
           </View>
         </Pressable>
       </Pressable>
+
+      <SplitExistingTxnModal
+        visible={showSplitModal}
+        transaction={transaction}
+        accountName={accountName}
+        onClose={() => setShowSplitModal(false)}
+        onSplitComplete={() => {
+          setShowSplitModal(false);
+          onClose();
+        }}
+      />
     </Modal>
   );
 }
@@ -431,6 +454,19 @@ const styles = StyleSheet.create({
   deleteBtnTextConfirming: {
     color: '#FFFFFF',
     fontWeight: '800',
+  },
+  splitActionBtn: {
+    backgroundColor: 'rgba(15, 118, 110, 0.2)',
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(20, 184, 166, 0.45)',
+  },
+  splitActionBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#2DD4BF',
   },
   btnPressed: {
     opacity: 0.8,

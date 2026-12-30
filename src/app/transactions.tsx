@@ -23,6 +23,7 @@ import {
 } from '@/components/transaction/DateFilterBar';
 import { SpendingDonutCard } from '@/components/transaction/SpendingDonutCard';
 import { DailyTransactionGroup } from '@/components/transaction/DailyTransactionGroup';
+import { CashflowHeatmapCard } from '@/components/telemetry/CashflowHeatmapCard';
 import { useCategories } from '@/hooks/useCategories';
 import { formatPaise } from '@/domain/money/format';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -35,6 +36,7 @@ export default function TransactionsScreen() {
   const { expenseCategories, incomeCategories, allCategories } = useCategories();
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null);
+  const [activityTab, setActivityTab] = useState<'list' | 'calendar'>('list');
 
   const [dateFilter, setDateFilter] = useState<DateFilterRange>(() =>
     computeFilterRange('this_month')
@@ -128,6 +130,7 @@ export default function TransactionsScreen() {
     let income = 0;
     let expense = 0;
     transactions.forEach((tx) => {
+      if ((tx.entryKind ?? 'standard') !== 'standard') return;
       if (tx.direction === 'debit') {
         expense += tx.amountPaise;
       } else {
@@ -232,6 +235,49 @@ export default function TransactionsScreen() {
               <Text style={styles.addBtnText}>Add</Text>
             </Pressable>
           </View>
+
+          {/* View Switcher: List vs Spending Calendar Heatmap */}
+          <View style={[styles.viewSegmented, { backgroundColor: palette.bgSubtle }]}>
+            <Pressable
+              onPress={() => setActivityTab('list')}
+              style={[
+                styles.viewSegBtn,
+                activityTab === 'list' && { backgroundColor: palette.bgSurface },
+              ]}>
+              <Text
+                style={[
+                  styles.viewSegText,
+                  { color: activityTab === 'list' ? palette.textPrimary : palette.textSecondary },
+                  activityTab === 'list' && styles.viewSegTextActive,
+                ]}>
+                Transactions
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setActivityTab('calendar')}
+              style={[
+                styles.viewSegBtn,
+                activityTab === 'calendar' && { backgroundColor: palette.bgSurface },
+              ]}>
+              <Text
+                style={[
+                  styles.viewSegText,
+                  {
+                    color:
+                      activityTab === 'calendar' ? palette.textPrimary : palette.textSecondary,
+                  },
+                  activityTab === 'calendar' && styles.viewSegTextActive,
+                ]}>
+                Calendar map
+              </Text>
+            </Pressable>
+          </View>
+
+          {activityTab === 'calendar' ? (
+            <CashflowHeatmapCard />
+          ) : (
+            <>
 
           {/* Search Input */}
           <View
@@ -456,6 +502,8 @@ export default function TransactionsScreen() {
               />
             ))
           )}
+            </>
+          )}
         </Animated.View>
       </ScrollView>
     </View>
@@ -504,6 +552,25 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '600',
     color: '#FFFFFF',
+  },
+  viewSegmented: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    padding: 3,
+    gap: 4,
+  },
+  viewSegBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  viewSegText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  viewSegTextActive: {
+    fontWeight: '600',
   },
   pressed: {
     opacity: 0.78,

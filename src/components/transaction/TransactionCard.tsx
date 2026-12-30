@@ -27,8 +27,14 @@ export function TransactionCard({
   const category = categoriesById[transaction.categoryId] || DEFAULT_CATEGORIES[0];
 
   const isCredit = transaction.direction === 'credit';
+  const entryKind = transaction.entryKind ?? 'standard';
   const amountPrefix = isCredit ? '+ ' : '- ';
-  const amountColor = isCredit ? palette.incomePositive : palette.textPrimary;
+  const amountColor =
+    entryKind === 'split_receivable' || entryKind === 'split_settlement'
+      ? palette.brandPrimary
+      : isCredit
+      ? palette.incomePositive
+      : palette.textPrimary;
 
   const d = new Date(transaction.txnDate);
   const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -58,7 +64,11 @@ export function TransactionCard({
             <Text
               style={[styles.subInfoText, { color: palette.textSecondary }]}
               numberOfLines={1}>
-              {category.name}
+              {entryKind === 'split_receivable'
+                ? 'Friends owe you'
+                : entryKind === 'split_settlement'
+                ? 'Split repayment'
+                : category.name}
               {accountName ? ` • ${accountName}` : ''} • {timeStr}
             </Text>
             {transaction.note ? (

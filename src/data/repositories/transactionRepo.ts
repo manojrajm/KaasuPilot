@@ -15,12 +15,13 @@ interface TransactionRow {
   txn_date: string;
   source: Transaction['source'];
   status: Transaction['status'];
+  entry_kind: Transaction['entryKind'] | null;
   tax_tag: Transaction['taxTag'] | null;
 }
 
 const SELECT_COLUMNS = `
   id, account_id, amount_paise, direction, category_id, merchant,
-  note, txn_date, source, status, tax_tag
+  note, txn_date, source, status, entry_kind, tax_tag
 `;
 
 function rowToTransaction(row: TransactionRow): Transaction {
@@ -35,6 +36,7 @@ function rowToTransaction(row: TransactionRow): Transaction {
     txnDate: row.txn_date,
     source: row.source,
     status: row.status,
+    entryKind: row.entry_kind ?? 'standard',
     taxTag: row.tax_tag ?? null,
   };
 }
@@ -145,14 +147,18 @@ export const transactionRepo = {
       throw new Error('Transaction amount must be a positive whole number of paise');
     }
     const db = await getDb();
-    const newTxn: Transaction = { ...data, id: createId('tx') };
+    const newTxn: Transaction = {
+      ...data,
+      entryKind: data.entryKind ?? 'standard',
+      id: createId('tx'),
+    };
     const now = new Date().toISOString();
 
     const result = await db.runAsync(
       `INSERT OR IGNORE INTO transactions
          (id, account_id, amount_paise, direction, category_id, merchant, note,
-          txn_date, source, status, tax_tag, source_ref, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          txn_date, source, status, entry_kind, tax_tag, source_ref, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       newTxn.id,
       newTxn.accountId,
       newTxn.amountPaise,
@@ -163,6 +169,7 @@ export const transactionRepo = {
       newTxn.txnDate,
       newTxn.source,
       newTxn.status,
+      newTxn.entryKind ?? 'standard',
       newTxn.taxTag ?? null,
       options.sourceRef ?? null,
       now,
@@ -187,7 +194,7 @@ export const transactionRepo = {
          SUM(CASE WHEN direction = 'debit'  THEN amount_paise ELSE 0 END) AS expense,
          COUNT(*) AS count
        FROM transactions
-       WHERE status = 'confirmed' AND txn_date >= ? AND txn_date < ?`,
+       WHERE status = 'confirmed' AND entry_kind = 'standard' AND txn_date >= ? AND txn_date < ?`,
       startIso,
       endIso
     );

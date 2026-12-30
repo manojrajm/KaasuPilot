@@ -67,8 +67,13 @@ export function RecentTransactionsFeed({
           ]}>
           {transactions.map((tx, idx) => {
             const isCredit = tx.direction === 'credit';
+            const isSplitEntry = tx.entryKind !== 'standard';
             const amountSign = isCredit ? '+ ' : '- ';
-            const amountColor = isCredit ? palette.incomePositive : palette.textPrimary;
+            const amountColor = isSplitEntry
+              ? palette.brandPrimary
+              : isCredit
+              ? palette.incomePositive
+              : palette.textPrimary;
             const isLast = idx === transactions.length - 1;
 
             return (

@@ -64,7 +64,10 @@ export function SpendingDonutCard({
   const [fadeAnim] = useState(() => new Animated.Value(0));
 
   const targetTxns = useMemo(
-    () => transactions.filter((t) => t.direction === mode),
+    () =>
+      transactions.filter(
+        (t) => t.direction === mode && (t.entryKind ?? 'standard') === 'standard'
+      ),
     [transactions, mode]
   );
 

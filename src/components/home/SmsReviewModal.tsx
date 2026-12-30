@@ -13,7 +13,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
+import { LinkSplitRepaymentModal } from '@/components/split/LinkSplitRepaymentModal';
+import { SplitExistingTxnModal } from '@/components/split/SplitExistingTxnModal';
 import { useCategories } from '@/hooks/useCategories';
+import { OpenDebtorItem } from '@/hooks/useSplits';
 import { formatPaise } from '@/domain/money/format';
 import { extractUnmatchedBankInfo } from '@/domain/sms/types';
 import { Account, Transaction } from '@/domain/types';
@@ -27,6 +30,7 @@ interface SmsReviewModalProps {
   pendingTransactions: Transaction[];
   accounts: Account[];
   accountsById: Record<string, Account>;
+  openDebtors?: OpenDebtorItem[];
   onApprove: (id: string, updates?: { categoryId?: string; merchant?: string; accountId?: string }) => Promise<void>;
   onDismiss: (id: string) => Promise<void>;
 }
@@ -44,6 +48,7 @@ export function SmsReviewModal({
   pendingTransactions,
   accounts,
   accountsById,
+  openDebtors = [],
   onApprove,
   onDismiss,
 }: SmsReviewModalProps) {
@@ -53,6 +58,13 @@ export function SmsReviewModal({
   const [showSimulateOptions, setShowSimulateOptions] = useState(false);
   const [hasSmsPermission, setHasSmsPermission] = useState<boolean>(false);
   const [scanning, setScanning] = useState(false);
+  const [splitTarget, setSplitTarget] = useState<{
+    tx: Transaction;
+    merchant?: string;
+    categoryId?: string;
+    accountId?: string;
+  } | null>(null);
+  const [linkTarget, setLinkTarget] = useState<Transaction | null>(null);
 
   useEffect(() => {
     if (visible && Platform.OS === 'android') {
@@ -385,7 +397,7 @@ export function SmsReviewModal({
                     </Text>
                   </View>
 
-                  {/* Action Buttons: 1-Tap Approve vs Dismiss */}
+                  {/* Action Buttons: Dismiss, Split (Expenses) / Link Split (Credits), Approve */}
                   <View style={styles.actionsRow}>
                     <Pressable
                       onPress={() => onDismiss(tx.id)}
@@ -393,10 +405,31 @@ export function SmsReviewModal({
                       <Text style={styles.dismissBtnText}>✕ Dismiss</Text>
                     </Pressable>
 
+                    {!isCredit ? (
+                      <Pressable
+                        onPress={() =>
+                          setSplitTarget({
+                            tx,
+                            merchant: activeMerchant,
+                            categoryId: activeCategoryId,
+                            accountId: activeAccountId,
+                          })
+                        }
+                        style={({ pressed }) => [styles.splitBtn, pressed && styles.btnPressed]}>
+                        <Text style={styles.splitBtnText}>Split bill</Text>
+                      </Pressable>
+                    ) : openDebtors.length > 0 ? (
+                      <Pressable
+                        onPress={() => setLinkTarget(tx)}
+                        style={({ pressed }) => [styles.splitBtn, pressed && styles.btnPressed]}>
+                        <Text style={styles.splitBtnText}>Link Split</Text>
+                      </Pressable>
+                    ) : null}
+
                     <Pressable
                       onPress={() => handleConfirmApprove(tx)}
                       style={({ pressed }) => [styles.approveBtn, pressed && styles.btnPressed]}>
-                      <Text style={styles.approveBtnText}>✓ Approve & Record</Text>
+                      <Text style={styles.approveBtnText}>✓ Approve</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -405,6 +438,28 @@ export function SmsReviewModal({
           </ScrollView>
         </View>
       </View>
+
+      <SplitExistingTxnModal
+        visible={splitTarget !== null}
+        transaction={splitTarget?.tx ?? null}
+        accountName={
+          splitTarget
+            ? accountsById[splitTarget.accountId ?? splitTarget.tx.accountId]?.name
+            : undefined
+        }
+        overrideTitle={splitTarget?.merchant}
+        overrideCategoryId={splitTarget?.categoryId}
+        overrideAccountId={splitTarget?.accountId}
+        onClose={() => setSplitTarget(null)}
+      />
+
+      <LinkSplitRepaymentModal
+        visible={linkTarget !== null}
+        creditTxn={linkTarget}
+        accountName={linkTarget ? accountsById[linkTarget.accountId]?.name : undefined}
+        openDebtors={openDebtors}
+        onClose={() => setLinkTarget(null)}
+      />
     </Modal>
   );
 }
@@ -836,6 +891,21 @@ const styles = StyleSheet.create({
   },
   dismissBtnText: {
     color: '#FF6B61',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  splitBtn: {
+    flex: 1.2,
+    backgroundColor: 'rgba(15, 118, 110, 0.22)',
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(20, 184, 166, 0.45)',
+  },
+  splitBtnText: {
+    color: '#2DD4BF',
     fontSize: 12.5,
     fontWeight: '800',
   },

@@ -16,6 +16,7 @@ import { formatPaise } from '@/domain/money/format';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useFinancialAnalytics } from '@/hooks/useFinancialAnalytics';
 import { AnnualTrajectoryMatrix } from '@/components/telemetry/AnnualTrajectoryMatrix';
+import { CashflowHeatmapCard } from '@/components/telemetry/CashflowHeatmapCard';
 
 export default function AnalyticsExploreScreen() {
   const router = useRouter();
@@ -235,6 +236,9 @@ export default function AnalyticsExploreScreen() {
 
           {/* 4. MNC-Grade Clean Trajectory Graph */}
           <AnnualTrajectoryMatrix />
+
+          {/* 4B. Fold-Style Cashflow Calendar Heatmap & Zero-Spend Streaks */}
+          <CashflowHeatmapCard />
 
           {/* 5. 50 / 30 / 20 Budget Guide */}
           <View style={styles.sectionBlock}>

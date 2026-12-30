@@ -157,6 +157,7 @@ export const trajectoryRepo = {
           COUNT(*) AS tx_count
         FROM transactions
         WHERE status = 'confirmed'
+          AND entry_kind = 'standard'
           AND txn_date >= ?
           AND txn_date <= ?
         GROUP BY year_num, month_num, direction
@@ -289,6 +290,7 @@ export const trajectoryRepo = {
           COUNT(*) AS tx_count
         FROM transactions
         WHERE status = 'confirmed'
+          AND entry_kind = 'standard'
           AND txn_date >= ?
           AND txn_date <= ?
         GROUP BY day_num, direction
@@ -305,6 +307,7 @@ export const trajectoryRepo = {
           SUM(amount_paise) AS total_paise
         FROM transactions
         WHERE status = 'confirmed'
+          AND entry_kind = 'standard'
           AND txn_date >= ?
           AND txn_date <= ?
         GROUP BY day_num, merchant

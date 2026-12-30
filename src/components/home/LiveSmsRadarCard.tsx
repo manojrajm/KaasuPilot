@@ -6,24 +6,32 @@ import {
   ChevronLeft,
   ChevronRight,
   Landmark,
+  Link2,
   Pencil,
   ShieldCheck,
+  Sparkles,
+  Users,
   X,
 } from 'lucide-react-native';
 
 import { formatPaise } from '@/domain/money/format';
+import { findBestSplitMatch, MatchableDebtor } from '@/domain/split/splitMath';
 import { Account, Transaction } from '@/domain/types';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useCategories } from '@/hooks/useCategories';
+import { OpenDebtorItem } from '@/hooks/useSplits';
 import { smsIngestionService } from '@/services/smsIngestion';
 
 interface LiveSmsRadarCardProps {
   pendingTransactions: Transaction[];
   accountsById: Record<string, Account>;
   accounts?: Account[];
+  openDebtors?: OpenDebtorItem[];
   onConfirm: (txId: string) => Promise<void>;
   onDismiss: (txId: string) => Promise<void>;
   onOpenEditModal?: (tx: Transaction) => void;
+  onSplitSms?: (tx: Transaction) => void;
+  onLinkCreditSms?: (tx: Transaction) => void;
   onOpenFullInbox?: () => void;
 }
 
@@ -31,9 +39,12 @@ export function LiveSmsRadarCard({
   pendingTransactions,
   accountsById,
   accounts = [],
+  openDebtors = [],
   onConfirm,
   onDismiss,
   onOpenEditModal,
+  onSplitSms,
+  onLinkCreditSms,
   onOpenFullInbox,
 }: LiveSmsRadarCardProps) {
   const { palette } = useAppTheme();
@@ -109,6 +120,22 @@ export function LiveSmsRadarCard({
   const categoryEmoji = categoryMeta?.emoji || (isCredit ? '₹' : '•');
   const categoryName = categoryMeta?.name || 'Transaction';
   const isUnmatched = activeTx.note?.includes('[UNMATCHED:');
+
+  const matchables: MatchableDebtor[] =
+    isCredit && openDebtors.length > 0
+      ? openDebtors.map((item) => ({
+          debtorId: item.debtor.id,
+          friendName: item.debtor.friendName,
+          splitTitle: item.split.title,
+          remainingPaise: item.remainingPaise,
+          createdAt: item.debtor.createdAt,
+        }))
+      : [];
+
+  const smartMatch =
+    isCredit && matchables.length > 0
+      ? findBestSplitMatch(activeTx.amountPaise, activeTx.merchant, matchables)
+      : null;
 
   const handleNext = () => {
     if (safeIndex < count - 1) {
@@ -270,6 +297,24 @@ export function LiveSmsRadarCard({
         </View>
       ) : null}
 
+      {/* Smart Split Match Hint */}
+      {smartMatch && smartMatch.kind !== 'none' && smartMatch.label && onLinkCreditSms ? (
+        <Pressable
+          onPress={() => onLinkCreditSms(activeTx)}
+          style={({ pressed }) => [
+            styles.matchHintPill,
+            { backgroundColor: palette.brandSoft, borderColor: palette.brandBorder },
+            pressed && styles.pressed,
+          ]}>
+          <Sparkles color={palette.brandPrimary} size={13} strokeWidth={2.2} />
+          <Text
+            style={[styles.matchHintText, { color: palette.brandPrimary }]}
+            numberOfLines={1}>
+            {smartMatch.label}
+          </Text>
+        </Pressable>
+      ) : null}
+
       {/* Actions */}
       <View style={styles.actionRow}>
         <Pressable
@@ -297,6 +342,34 @@ export function LiveSmsRadarCard({
             Edit
           </Text>
         </Pressable>
+
+        {!isCredit && onSplitSms ? (
+          <Pressable
+            onPress={() => onSplitSms(activeTx)}
+            style={({ pressed }) => [
+              styles.secondaryBtn,
+              { backgroundColor: palette.brandSoft },
+              pressed && styles.pressed,
+            ]}>
+            <Users color={palette.brandPrimary} size={14} strokeWidth={2} />
+            <Text style={[styles.secondaryBtnText, { color: palette.brandPrimary }]}>
+              Split
+            </Text>
+          </Pressable>
+        ) : isCredit && onLinkCreditSms && openDebtors.length > 0 ? (
+          <Pressable
+            onPress={() => onLinkCreditSms(activeTx)}
+            style={({ pressed }) => [
+              styles.secondaryBtn,
+              { backgroundColor: palette.brandSoft },
+              pressed && styles.pressed,
+            ]}>
+            <Link2 color={palette.brandPrimary} size={14} strokeWidth={2} />
+            <Text style={[styles.secondaryBtnText, { color: palette.brandPrimary }]}>
+              Link Split
+            </Text>
+          </Pressable>
+        ) : null}
 
         <Pressable
           onPress={handle1TapConfirm}
@@ -473,6 +546,20 @@ const styles = StyleSheet.create({
   smsExcerptText: {
     fontSize: 12,
     lineHeight: 17,
+  },
+  matchHintPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  matchHintText: {
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
   },
   actionRow: {
     flexDirection: 'row',

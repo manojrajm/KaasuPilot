@@ -2,7 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import { DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES } from '@/data/seed/defaultCategories';
 
 const DATABASE_NAME = 'kasupilot.db';
-const LATEST_SCHEMA_VERSION = 3;
+const LATEST_SCHEMA_VERSION = 4;
 
 /** The one built-in account that is not a card: physical cash. */
 export const CASH_ACCOUNT_ID = 'acc_cash';
@@ -53,6 +53,9 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
     }
     if (currentVersion < 3) {
       await migrateToV3(db);
+    }
+    if (currentVersion < 4) {
+      await migrateToV4(db);
     }
     await db.execAsync(`PRAGMA user_version = ${LATEST_SCHEMA_VERSION}`);
   });
@@ -234,4 +237,50 @@ async function migrateToV3(db: SQLite.SQLiteDatabase): Promise<void> {
       );
     }
   }
+}
+
+/**
+ * v4: adds `entry_kind` accounting discriminator on transactions and introduces
+ * `split_expenses` and `split_debtors` for Break-Time group splits without income/spend skew.
+ */
+async function migrateToV4(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.execAsync(`
+    ALTER TABLE transactions
+      ADD COLUMN entry_kind TEXT NOT NULL DEFAULT 'standard'
+      CHECK (entry_kind IN ('standard', 'split_receivable', 'split_settlement'));
+
+    CREATE INDEX IF NOT EXISTS idx_transactions_entry_kind
+      ON transactions (entry_kind, status, txn_date);
+
+    CREATE TABLE IF NOT EXISTS split_expenses (
+      id TEXT PRIMARY KEY NOT NULL,
+      self_txn_id TEXT REFERENCES transactions(id) ON DELETE SET NULL,
+      receivable_txn_id TEXT REFERENCES transactions(id) ON DELETE SET NULL,
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      title TEXT NOT NULL,
+      total_paid_paise INTEGER NOT NULL CHECK (total_paid_paise > 0),
+      my_share_paise INTEGER NOT NULL CHECK (my_share_paise >= 0),
+      receivable_paise INTEGER NOT NULL CHECK (receivable_paise > 0),
+      split_mode TEXT NOT NULL CHECK (split_mode IN ('equal', 'exact')),
+      status TEXT NOT NULL CHECK (status IN ('open', 'partial', 'settled')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS split_debtors (
+      id TEXT PRIMARY KEY NOT NULL,
+      split_expense_id TEXT NOT NULL REFERENCES split_expenses(id) ON DELETE CASCADE,
+      friend_name TEXT NOT NULL,
+      friend_phone TEXT,
+      owed_paise INTEGER NOT NULL CHECK (owed_paise > 0),
+      settled_paise INTEGER NOT NULL DEFAULT 0 CHECK (settled_paise >= 0),
+      status TEXT NOT NULL CHECK (status IN ('unpaid', 'partial', 'paid')),
+      settlement_txn_id TEXT REFERENCES transactions(id) ON DELETE SET NULL,
+      settled_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_split_debtors_status ON split_debtors (status);
+    CREATE INDEX IF NOT EXISTS idx_split_expenses_status ON split_expenses (status);
+  `);
 }

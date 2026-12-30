@@ -67,35 +67,42 @@ export function useFinancialAnalytics() {
     return selectedDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   }, [selectedDate]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
+  useEffect(() => {
+    let active = true;
+    const fetchAndApply = () => {
       const { startIso, endIso } = localMonthRangeIso(selectedDate);
-      const [allTxns, allCats] = await Promise.all([
+      Promise.all([
         transactionRepo.getAll(),
         categoryRepo.getAll({ includeArchived: true }),
-      ]);
-      const filtered = allTxns.filter(
-        (t) => t.status === 'confirmed' && t.txnDate >= startIso && t.txnDate < endIso
-      );
-      setTransactions(filtered);
-      setCategories(allCats);
-    } catch (err) {
-      console.error('Failed to load financial analytics', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedDate]);
+      ])
+        .then(([allTxns, allCats]) => {
+          if (!active) return;
+          const filtered = allTxns.filter(
+            (t) =>
+              t.status === 'confirmed' &&
+              (t.entryKind ?? 'standard') === 'standard' &&
+              t.txnDate >= startIso &&
+              t.txnDate < endIso
+          );
+          setTransactions(filtered);
+          setCategories(allCats);
+          setLoading(false);
+        })
+        .catch((err) => {
+          console.error('Failed to load financial analytics', err);
+          if (active) setLoading(false);
+        });
+    };
 
-  useEffect(() => {
-    loadData();
-    const unsubTx = transactionRepo.subscribe(loadData);
-    const unsubCat = categoryRepo.subscribe(loadData);
+    fetchAndApply();
+    const unsubTx = transactionRepo.subscribe(fetchAndApply);
+    const unsubCat = categoryRepo.subscribe(fetchAndApply);
     return () => {
+      active = false;
       unsubTx();
       unsubCat();
     };
-  }, [loadData]);
+  }, [selectedDate]);
 
   const goToPrevMonth = useCallback(() => {
     setSelectedDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
@@ -248,7 +255,6 @@ export function useFinancialAnalytics() {
 
     // 2. Wants Budget Status
     if (envelope.wants.isOverBudget) {
-      const overPaise = envelope.wants.actualPaise - envelope.wants.targetPaise;
       list.push({
         id: 'wants_alert',
         icon: '⚠️',

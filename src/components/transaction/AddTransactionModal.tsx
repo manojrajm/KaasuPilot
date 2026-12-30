@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -10,16 +11,28 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as Linking from 'expo-linking';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { profileRepo } from '@/data/repositories/profileRepo';
+import { splitRepo } from '@/data/repositories/splitRepo';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useCategories } from '@/hooks/useCategories';
 import { CategoryEditorModal } from '@/components/category/CategoryEditorModal';
 import { Category3DIcon } from '@/components/ui/Category3DIcon';
 import { IndianCurrencyBg } from '@/components/ui/IndianCurrencyBg';
 import { TransactionFeedbackModal } from '@/components/transaction/TransactionFeedbackModal';
+import {
+  SplitFriendDraft,
+  SplitToggleSection,
+} from '@/components/split/SplitToggleSection';
+import { formatPaise } from '@/domain/money/format';
 import { toPaise } from '@/domain/money/paise';
-import { TransactionDirection } from '@/domain/types';
+import {
+  buildSplitReminderMessage,
+  splitEquallyPaise,
+  validateExactSplits,
+} from '@/domain/split/splitMath';
+import { SplitExpense, SplitMode, TransactionDirection } from '@/domain/types';
 
 interface AddTransactionModalProps {
   visible: boolean;
@@ -52,6 +65,13 @@ export function AddTransactionModal({
   const [taxTag, setTaxTag] = useState<'80C' | '80D' | 'HRA' | null>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
   const [showCustomCatEditor, setShowCustomCatEditor] = useState(false);
+  const [splitEnabled, setSplitEnabled] = useState(false);
+  const [splitMode, setSplitMode] = useState<SplitMode>('equal');
+  const [splitFriends, setSplitFriends] = useState<SplitFriendDraft[]>([
+    { id: 'f_1', name: 'Friend 1', amountInput: '' },
+    { id: 'f_2', name: 'Friend 2', amountInput: '' },
+  ]);
+  const [postSplitPrompt, setPostSplitPrompt] = useState<SplitExpense | null>(null);
   const [feedbackData, setFeedbackData] = useState<{
     visible: boolean;
     direction: TransactionDirection;
@@ -77,6 +97,9 @@ export function AddTransactionModal({
   const handleToggleDirection = (newDir: TransactionDirection) => {
     if (newDir === direction) return;
     setDirection(newDir);
+    if (newDir === 'credit') {
+      setSplitEnabled(false);
+    }
     const targetCategories = newDir === 'credit' ? incomeCategories : expenseCategories;
     const match = targetCategories.find((c) => c.id === selectedCategoryId);
     if (!match && targetCategories.length > 0) {
@@ -90,9 +113,15 @@ export function AddTransactionModal({
     setNote('');
     setTaxTag(null);
     setAmountError(null);
+    setSplitEnabled(false);
+    setSplitMode('equal');
+    setSplitFriends([
+      { id: 'f_1', name: 'Friend 1', amountInput: '' },
+      { id: 'f_2', name: 'Friend 2', amountInput: '' },
+    ]);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const paise = toPaise(amountInput);
     if (paise <= 0) {
       setAmountError('⚠️ Please enter a valid amount greater than ₹0');
@@ -100,6 +129,52 @@ export function AddTransactionModal({
     }
     const finalMerchant =
       merchant.trim() || (isIncome ? 'Income Deposit' : 'General Expense');
+
+    if (splitEnabled && !isIncome) {
+      let mySharePaise = 0;
+      let friendsPayload: { name: string; owedPaise: number }[] = [];
+
+      if (splitMode === 'equal') {
+        const eq = splitEquallyPaise(paise, splitFriends.length + 1);
+        mySharePaise = eq.mySharePaise;
+        friendsPayload = splitFriends.map((f, idx) => ({
+          name: f.name.trim() || `Friend ${idx + 1}`,
+          owedPaise: eq.friendSharesPaise[idx],
+        }));
+      } else {
+        const exactPaise = splitFriends.map((f) => toPaise(f.amountInput));
+        const val = validateExactSplits(paise, exactPaise);
+        if (!val.valid) {
+          setAmountError(val.reason ?? 'Please check split amounts.');
+          return;
+        }
+        mySharePaise = val.mySharePaise;
+        friendsPayload = splitFriends.map((f, idx) => ({
+          name: f.name.trim() || `Friend ${idx + 1}`,
+          owedPaise: exactPaise[idx],
+        }));
+      }
+
+      try {
+        const createdSplit = await splitRepo.createSplitExpense({
+          accountId: selectedAccountId,
+          categoryId: selectedCategoryId,
+          title: finalMerchant,
+          note: note.trim() || undefined,
+          totalPaidPaise: paise,
+          mySharePaise,
+          splitMode,
+          taxTag,
+          friends: friendsPayload,
+        });
+        resetForm();
+        setPostSplitPrompt(createdSplit);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to save split expense.';
+        setAmountError(msg);
+      }
+      return;
+    }
 
     onSave({
       merchant: finalMerchant,
@@ -131,7 +206,7 @@ export function AddTransactionModal({
   return (
     <>
       <Modal
-        visible={visible && !feedbackData}
+        visible={visible && !feedbackData && !postSplitPrompt}
         animationType="slide"
         transparent
         onRequestClose={onClose}>
@@ -394,6 +469,19 @@ export function AddTransactionModal({
               </View>
             </View>
 
+            {/* Break-Time Split With Friends (Expenses Only) */}
+            {!isIncome ? (
+              <SplitToggleSection
+                enabled={splitEnabled}
+                onToggleEnabled={setSplitEnabled}
+                totalPaidPaise={toPaise(amountInput)}
+                splitMode={splitMode}
+                onChangeSplitMode={setSplitMode}
+                friends={splitFriends}
+                onChangeFriends={setSplitFriends}
+              />
+            ) : null}
+
             {/* Optional Note & Tax Tag */}
             <View style={styles.sectionBlock}>
               <Text style={styles.sectionHeaderLabel}>OPTIONAL NOTE & TAX</Text>
@@ -448,7 +536,7 @@ export function AddTransactionModal({
               </Text>
             </View>
 
-            {/* Radiant Golden Action Button */}
+            {/* Radiant Action Button */}
             <Pressable
               onPress={handleSave}
               style={({ pressed }) => [
@@ -463,6 +551,8 @@ export function AddTransactionModal({
                 ]}>
                 {isIncome
                   ? '⚡ SAVE INCOME INFLOW'
+                  : splitEnabled
+                  ? '⚡ SAVE & SPLIT BILL'
                   : '⚡ SAVE EXPENSE OUTFLOW'}
               </Text>
             </Pressable>
@@ -480,6 +570,73 @@ export function AddTransactionModal({
         onClose={handleFeedbackClose}
       />
     )}
+
+    {postSplitPrompt ? (
+      <Modal
+        visible={true}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setPostSplitPrompt(null);
+          onClose();
+        }}>
+        <View style={styles.splitPromptOverlay}>
+          <View style={styles.splitPromptCard}>
+            <Text style={styles.splitPromptTitle}>
+              Saved! Friends owe you {formatPaise(postSplitPrompt.receivablePaise)}
+            </Text>
+            <Text style={styles.splitPromptSub}>
+              {postSplitPrompt.title} • Paid {formatPaise(postSplitPrompt.totalPaidPaise)} (Your share{' '}
+              {formatPaise(postSplitPrompt.mySharePaise)})
+            </Text>
+
+            <View style={styles.splitPromptList}>
+              {postSplitPrompt.debtors.map((d) => (
+                <View key={d.id} style={styles.splitPromptRow}>
+                  <View>
+                    <Text style={styles.splitPromptName}>{d.friendName}</Text>
+                    <Text style={styles.splitPromptOwed}>{formatPaise(d.owedPaise)}</Text>
+                  </View>
+
+                  <Pressable
+                    onPress={async () => {
+                      const msg = buildSplitReminderMessage({
+                        friendName: d.friendName,
+                        title: postSplitPrompt.title,
+                        totalPaidPaise: postSplitPrompt.totalPaidPaise,
+                        owedPaise: d.owedPaise,
+                      });
+                      const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                      try {
+                        const supported = await Linking.canOpenURL(url);
+                        if (supported) {
+                          await Linking.openURL(url);
+                        } else {
+                          Alert.alert('Share reminder', msg);
+                        }
+                      } catch {
+                        Alert.alert('Share reminder', msg);
+                      }
+                    }}
+                    style={styles.waRemindBtn}>
+                    <Text style={styles.waRemindText}>Ask on WhatsApp</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+
+            <Pressable
+              onPress={() => {
+                setPostSplitPrompt(null);
+                onClose();
+              }}
+              style={styles.splitPromptDoneBtn}>
+              <Text style={styles.splitPromptDoneText}>Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    ) : null}
 
     <CategoryEditorModal
       visible={showCustomCatEditor}
@@ -905,5 +1062,78 @@ const styles = StyleSheet.create({
     color: '#00F0FF',
     fontSize: 24,
     fontWeight: '800',
+  },
+  splitPromptOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  splitPromptCard: {
+    width: '100%',
+    maxWidth: 390,
+    backgroundColor: '#121826',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 240, 255, 0.25)',
+    padding: 20,
+    gap: 12,
+  },
+  splitPromptTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  splitPromptSub: {
+    fontSize: 13,
+    color: '#8A96AD',
+    lineHeight: 18,
+  },
+  splitPromptList: {
+    backgroundColor: '#0A0E17',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 8,
+  },
+  splitPromptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
+  splitPromptName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  splitPromptOwed: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#00F0FF',
+  },
+  waRemindBtn: {
+    backgroundColor: 'rgba(0, 230, 118, 0.14)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  waRemindText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#00E676',
+  },
+  splitPromptDoneBtn: {
+    backgroundColor: '#0F766E',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  splitPromptDoneText: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
 });

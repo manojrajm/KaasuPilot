@@ -3,6 +3,7 @@ import { Paise } from './money/paise';
 export type TransactionDirection = 'debit' | 'credit';
 export type TransactionSource = 'manual' | 'voice' | 'ocr' | 'sms';
 export type TransactionStatus = 'confirmed' | 'pending_review' | 'ignored';
+export type TransactionEntryKind = 'standard' | 'split_receivable' | 'split_settlement';
 
 export interface Category {
   id: string;
@@ -51,7 +52,44 @@ export interface Transaction {
   txnDate: string; // ISO-8601 string
   source: TransactionSource;
   status: TransactionStatus;
+  entryKind?: TransactionEntryKind;
   taxTag?: '80C' | '80D' | 'HRA' | null;
+}
+
+// ==========================================
+// GROUP SPLIT & MICRO-DEBT LEDGER
+// ==========================================
+export type SplitMode = 'equal' | 'exact';
+export type SplitExpenseStatus = 'open' | 'partial' | 'settled';
+export type SplitDebtorStatus = 'unpaid' | 'partial' | 'paid';
+
+export interface SplitDebtor {
+  id: string;
+  splitExpenseId: string;
+  friendName: string;
+  friendPhone?: string;
+  owedPaise: Paise;
+  settledPaise: Paise;
+  status: SplitDebtorStatus;
+  settlementTxnId?: string;
+  settledAt?: string;
+  createdAt: string;
+}
+
+export interface SplitExpense {
+  id: string;
+  selfTxnId: string;
+  receivableTxnId?: string;
+  accountId: string;
+  title: string;
+  totalPaidPaise: Paise;
+  mySharePaise: Paise;
+  receivablePaise: Paise;
+  splitMode: SplitMode;
+  status: SplitExpenseStatus;
+  createdAt: string;
+  updatedAt: string;
+  debtors: SplitDebtor[];
 }
 
 export interface TransactionFilters {

@@ -18,6 +18,10 @@ import { RecentTransactionsFeed } from '@/components/home/RecentTransactionsFeed
 import { SalaryBalanceHero } from '@/components/home/SalaryBalanceHero';
 import { SalaryRolloverCard } from '@/components/home/SalaryRolloverCard';
 import { SmsReviewModal } from '@/components/home/SmsReviewModal';
+import { FriendsReceivableCard } from '@/components/split/FriendsReceivableCard';
+import { FriendsSplitLedgerModal } from '@/components/split/FriendsSplitLedgerModal';
+import { LinkSplitRepaymentModal } from '@/components/split/LinkSplitRepaymentModal';
+import { SplitExistingTxnModal } from '@/components/split/SplitExistingTxnModal';
 import { SpendingVelocityGauge } from '@/components/telemetry/SpendingVelocityGauge';
 import { AddTransactionModal } from '@/components/transaction/AddTransactionModal';
 import { TransactionDetailModal } from '@/components/transaction/TransactionDetailModal';
@@ -28,6 +32,7 @@ import { Transaction } from '@/domain/types';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { AlertItem, TransactionItem, useHomeDashboard } from '@/hooks/useHomeDashboard';
+import { useSplits } from '@/hooks/useSplits';
 import { monthlyAutomationService } from '@/services/monthlyAutomationService';
 import { formatShortDate } from '@/utils/date';
 
@@ -42,7 +47,16 @@ export default function HomeScreen() {
   const [showVideoModal, setShowVideoModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showSmsModal, setShowSmsModal] = useState(false);
+  const [showSplitLedger, setShowSplitLedger] = useState(false);
+  const [splitSmsTx, setSplitSmsTx] = useState<Transaction | null>(null);
+  const [linkCreditTx, setLinkCreditTx] = useState<Transaction | null>(null);
   const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null);
+  const {
+    openDebtors,
+    settledSplits,
+    totalReceivablePaise,
+    settleDebtor,
+  } = useSplits();
 
   const [hudModal, setHudModal] = useState<{
     visible: boolean;
@@ -296,12 +310,21 @@ export default function HomeScreen() {
             pendingTransactions={pendingSmsTransactions}
             accountsById={accountsById}
             accounts={accounts}
+            openDebtors={openDebtors}
             onConfirm={approveSms}
             onDismiss={dismissSms}
+            onSplitSms={(tx) => setSplitSmsTx(tx)}
+            onLinkCreditSms={(tx) => setLinkCreditTx(tx)}
             onOpenFullInbox={() => setShowSmsModal(true)}
             onOpenEditModal={(tx) => {
               setSelectedDetailTx(tx);
             }}
+          />
+
+          <FriendsReceivableCard
+            totalReceivablePaise={totalReceivablePaise}
+            openDebtors={openDebtors}
+            onPress={() => setShowSplitLedger(true)}
           />
 
           {nextEmi ? (
@@ -376,8 +399,35 @@ export default function HomeScreen() {
         pendingTransactions={pendingSmsTransactions}
         accounts={accounts}
         accountsById={accountsById}
+        openDebtors={openDebtors}
         onApprove={approveSms}
         onDismiss={dismissSms}
+      />
+
+      <FriendsSplitLedgerModal
+        visible={showSplitLedger}
+        onClose={() => setShowSplitLedger(false)}
+        openDebtors={openDebtors}
+        settledSplits={settledSplits}
+        totalReceivablePaise={totalReceivablePaise}
+        accountsById={accountsById}
+        payerName={profile.name}
+        onSettleDebtor={settleDebtor}
+      />
+
+      <SplitExistingTxnModal
+        visible={splitSmsTx !== null}
+        transaction={splitSmsTx}
+        accountName={splitSmsTx ? accountsById[splitSmsTx.accountId]?.name : undefined}
+        onClose={() => setSplitSmsTx(null)}
+      />
+
+      <LinkSplitRepaymentModal
+        visible={linkCreditTx !== null}
+        creditTxn={linkCreditTx}
+        accountName={linkCreditTx ? accountsById[linkCreditTx.accountId]?.name : undefined}
+        openDebtors={openDebtors}
+        onClose={() => setLinkCreditTx(null)}
       />
     </View>
   );
