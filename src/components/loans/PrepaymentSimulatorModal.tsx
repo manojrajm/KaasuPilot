@@ -1,10 +1,12 @@
+import { themedStyles } from '@/hooks/useAppTheme';
+import { MotionSurface, useSheetDrag } from '@/components/ui/Motion';
 import React, { useState, useMemo } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -32,6 +34,7 @@ export function PrepaymentSimulatorModal({
   onClose,
   onApplyPrepayment,
 }: PrepaymentSimulatorModalProps) {
+  const styles = useStyles();
   const [lumpSumInput, setLumpSumInput] = useState('50000');
   const [strategy, setStrategy] = useState<PrepaymentStrategy>('reduce_tenure');
 
@@ -44,6 +47,7 @@ export function PrepaymentSimulatorModal({
     return calculatePrepaymentImpact(loan, lumpSumPaise, strategy);
   }, [loan, lumpSumPaise, strategy]);
 
+  const drag = useSheetDrag(onClose);
   if (!visible || !loan) return null;
 
   const handleApply = () => {
@@ -55,23 +59,24 @@ export function PrepaymentSimulatorModal({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent
-      onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={styles.modalOverlay}>
-        <Pressable
+      onShow={drag.prepare}
+      onRequestClose={drag.dismiss}>
+      <Pressable onPress={drag.dismiss} style={styles.modalOverlay}>
+        <MotionSurface
           onPress={(e) => e.stopPropagation()}
-          style={styles.sheetContainer}>
+          style={[styles.sheetContainer, drag.dragStyle]}>
           {/* Header */}
-          <View style={styles.headerRow}>
+          <View {...drag.panHandlers} style={styles.headerRow}>
             <View>
-              <Text style={styles.headerTitle}>PREPAYMENT SIMULATOR</Text>
+              <Text style={styles.headerTitle}>Prepayment estimate</Text>
               <Text style={styles.headerSubtitle}>
                 {loan.name} • {loan.lender}
               </Text>
             </View>
 
-            <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
+            <Pressable onPress={drag.dismiss} style={styles.closeBtn} hitSlop={10}>
               <Text style={styles.closeBtnText}>✕</Text>
             </Pressable>
           </View>
@@ -81,7 +86,7 @@ export function PrepaymentSimulatorModal({
             contentContainerStyle={styles.scrollContent}>
             {/* Lump Sum Amount Input */}
             <View style={styles.inputCard}>
-              <Text style={styles.sectionLabel}>LUMP SUM EXTRA PAYMENT</Text>
+              <Text style={styles.sectionLabel}>Extra payment</Text>
               <View style={styles.amountInputRow}>
                 <Text style={styles.currencyPrefix}>₹</Text>
                 <TextInput
@@ -121,7 +126,7 @@ export function PrepaymentSimulatorModal({
 
             {/* Strategy Toggle */}
             <View style={styles.strategyContainer}>
-              <Text style={styles.sectionLabel}>OPTIMIZATION STRATEGY</Text>
+              <Text style={styles.sectionLabel}>How to apply it</Text>
               <View style={styles.strategyRow}>
                 <Pressable
                   onPress={() => setStrategy('reduce_tenure')}
@@ -145,7 +150,7 @@ export function PrepaymentSimulatorModal({
                   <Text style={styles.strategyEmoji}>💸</Text>
                   <Text style={styles.strategyTitle}>Reduce EMI</Text>
                   <Text style={styles.strategyDesc}>
-                    Keep tenure same, lower monthly outflow. Boosts monthly liquidity.
+                    Keep the end date and pay less each month.
                   </Text>
                 </Pressable>
               </View>
@@ -157,18 +162,18 @@ export function PrepaymentSimulatorModal({
                 <View style={styles.telemetryHeader}>
                   <View style={styles.pulseDot} />
                   <Text style={styles.telemetryHeaderText}>
-                    REAL-TIME SIMULATION TELEMETRY
+                    Estimated impact
                   </Text>
                 </View>
 
                 {/* Hero Interest Saved */}
                 <View style={styles.heroImpactBox}>
-                  <Text style={styles.heroImpactLabel}>TOTAL INTEREST SAVED</Text>
+                  <Text style={styles.heroImpactLabel}>Interest saved</Text>
                   <Text style={styles.heroImpactValue}>
-                    🎉 {formatPaise(impact.totalInterestSavedPaise)}
+                    {formatPaise(impact.totalInterestSavedPaise)}
                   </Text>
                   <Text style={styles.heroImpactNote}>
-                    Directly subtracted from bank interest charges
+                    Estimated savings over the remaining term
                   </Text>
                 </View>
 
@@ -177,13 +182,13 @@ export function PrepaymentSimulatorModal({
                   {strategy === 'reduce_tenure' ? (
                     <>
                       <View style={styles.impactCell}>
-                        <Text style={styles.impactCellLabel}>TIME SAVED</Text>
+                        <Text style={styles.impactCellLabel}>Time saved</Text>
                         <Text style={styles.impactCellValue}>
                           {impact.monthsSaved} Months Earlier ⏱️
                         </Text>
                       </View>
                       <View style={styles.impactCell}>
-                        <Text style={styles.impactCellLabel}>NEW COMPLETION</Text>
+                        <Text style={styles.impactCellLabel}>New end date</Text>
                         <Text style={styles.impactCellValueHighlight}>
                           {impact.newEndDate}
                         </Text>
@@ -192,13 +197,13 @@ export function PrepaymentSimulatorModal({
                   ) : (
                     <>
                       <View style={styles.impactCell}>
-                        <Text style={styles.impactCellLabel}>OLD EMI</Text>
+                        <Text style={styles.impactCellLabel}>Current EMI</Text>
                         <Text style={styles.impactCellValue}>
                           {formatPaise(loan.emiPaise)} / mo
                         </Text>
                       </View>
                       <View style={styles.impactCell}>
-                        <Text style={styles.impactCellLabel}>NEW REDUCED EMI</Text>
+                        <Text style={styles.impactCellLabel}>New EMI</Text>
                         <Text style={styles.impactCellValueHighlight}>
                           {formatPaise(impact.newEmiPaise)} / mo 📉
                         </Text>
@@ -219,28 +224,31 @@ export function PrepaymentSimulatorModal({
                 pressed && styles.btnPressed,
               ]}>
               <Text style={styles.applyBtnText}>
-                ⚡ RECORD PREPAYMENT IN LOCAL VAULT
+                Record prepayment
               </Text>
             </Pressable>
           </View>
-        </Pressable>
+        </MotionSurface>
       </Pressable>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    backgroundColor: palette.bgModalOverlay,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#0D111A',
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 560,
+    backgroundColor: palette.bgSurface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 184, 0, 0.25)',
+    borderColor: palette.brandBorder,
     maxHeight: '90%',
     paddingBottom: 24,
   },
@@ -252,30 +260,30 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: palette.borderHairline,
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: 0.5,
   },
   headerSubtitle: {
     fontSize: 11.5,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     marginTop: 2,
   },
   closeBtn: {
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeBtnText: {
     fontSize: 13,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     fontWeight: '700',
   },
   scrollContent: {
@@ -283,17 +291,17 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   inputCard: {
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     gap: 10,
   },
   sectionLabel: {
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#65738E',
+    color: palette.textMuted,
     letterSpacing: 0.8,
   },
   amountInputRow: {
@@ -304,13 +312,13 @@ const styles = StyleSheet.create({
   currencyPrefix: {
     fontSize: 28,
     fontWeight: '900',
-    color: '#FFB800',
+    color: palette.brandPrimary,
   },
   amountInput: {
     flex: 1,
     fontSize: 28,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     paddingVertical: 2,
   },
   presetsRow: {
@@ -322,21 +330,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
   },
   presetChipSelected: {
-    backgroundColor: 'rgba(255, 184, 0, 0.18)',
-    borderColor: '#FFB800',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   presetChipText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#8E9BB0',
+    color: palette.textSecondary,
   },
   presetChipTextSelected: {
-    color: '#FFB800',
+    color: palette.brandPrimary,
   },
   strategyContainer: {
     gap: 10,
@@ -347,16 +355,16 @@ const styles = StyleSheet.create({
   },
   strategyCard: {
     flex: 1,
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     gap: 4,
   },
   strategyCardActive: {
-    borderColor: '#FFB800',
-    backgroundColor: 'rgba(255, 184, 0, 0.08)',
+    borderColor: palette.brandPrimary,
+    backgroundColor: palette.brandSoft,
   },
   strategyEmoji: {
     fontSize: 20,
@@ -365,19 +373,19 @@ const styles = StyleSheet.create({
   strategyTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   strategyDesc: {
     fontSize: 10.5,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     lineHeight: 14,
   },
   telemetryCard: {
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 230, 118, 0.3)',
+    borderColor: palette.brandBorder,
     gap: 12,
   },
   telemetryHeader: {
@@ -389,37 +397,37 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#00E676',
+    backgroundColor: palette.brandPrimary,
   },
   telemetryHeaderText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#00E676',
+    color: palette.incomePositive,
     letterSpacing: 0.8,
   },
   heroImpactBox: {
-    backgroundColor: 'rgba(0, 230, 118, 0.08)',
+    backgroundColor: palette.brandSoft,
     borderRadius: 14,
     padding: 14,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.2)',
+    borderColor: palette.brandBorder,
     gap: 3,
   },
   heroImpactLabel: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#65738E',
+    color: palette.textMuted,
     letterSpacing: 0.8,
   },
   heroImpactValue: {
     fontSize: 24,
     fontWeight: '900',
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   heroImpactNote: {
     fontSize: 10.5,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
   },
   impactGrid: {
     flexDirection: 'row',
@@ -427,7 +435,7 @@ const styles = StyleSheet.create({
   },
   impactCell: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 12,
     padding: 12,
     gap: 3,
@@ -435,25 +443,25 @@ const styles = StyleSheet.create({
   impactCellLabel: {
     fontSize: 8.5,
     fontWeight: '800',
-    color: '#65738E',
+    color: palette.textMuted,
     letterSpacing: 0.8,
   },
   impactCellValue: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   impactCellValueHighlight: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#00F0FF',
+    color: palette.brandPrimary,
   },
   footerDock: {
     paddingHorizontal: 20,
     paddingTop: 8,
   },
   applyBtn: {
-    backgroundColor: '#FFB800',
+    backgroundColor: palette.brandPrimary,
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: 'center',
@@ -462,11 +470,11 @@ const styles = StyleSheet.create({
   applyBtnText: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#07090E',
+    color: palette.textInverse,
     letterSpacing: 0.5,
   },
   btnPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
   },
-});
+}));

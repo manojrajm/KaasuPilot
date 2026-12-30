@@ -1,5 +1,8 @@
+import { usePageTurn } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
   Check,
@@ -47,8 +50,9 @@ export function LiveSmsRadarCard({
   onLinkCreditSms,
   onOpenFullInbox,
 }: LiveSmsRadarCardProps) {
-  const { palette } = useAppTheme();
+  const { palette, experience } = useAppTheme();
   const { expenseCategories, incomeCategories, byId: categoriesById } = useCategories();
+  const page = usePageTurn();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
@@ -57,7 +61,7 @@ export function LiveSmsRadarCard({
 
   const handleSimulate = async () => {
     try {
-      if (Platform.OS !== 'web') {
+      if (experience.hapticsEnabled && Platform.OS !== 'web') {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
       const samples = smsIngestionService.getSampleSms(accounts);
@@ -139,14 +143,16 @@ export function LiveSmsRadarCard({
 
   const handleNext = () => {
     if (safeIndex < count - 1) {
-      if (Platform.OS !== 'web') Haptics.selectionAsync();
+      if (experience.hapticsEnabled && Platform.OS !== 'web') Haptics.selectionAsync();
+      page.turn(1);
       setCurrentIndex(safeIndex + 1);
     }
   };
 
   const handlePrev = () => {
     if (safeIndex > 0) {
-      if (Platform.OS !== 'web') Haptics.selectionAsync();
+      if (experience.hapticsEnabled && Platform.OS !== 'web') Haptics.selectionAsync();
+      page.turn(-1);
       setCurrentIndex(safeIndex - 1);
     }
   };
@@ -154,10 +160,11 @@ export function LiveSmsRadarCard({
   const handle1TapConfirm = async () => {
     try {
       setConfirmingId(activeTx.id);
-      if (Platform.OS !== 'web') {
+      await onConfirm(activeTx.id);
+      if (count > 1) page.turn(1);
+      if (experience.hapticsEnabled && Platform.OS !== 'web') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-      await onConfirm(activeTx.id);
     } catch (err) {
       console.warn('Confirm error:', err);
     } finally {
@@ -167,10 +174,11 @@ export function LiveSmsRadarCard({
 
   const handleDismiss = async () => {
     try {
-      if (Platform.OS !== 'web') {
+      if (experience.hapticsEnabled && Platform.OS !== 'web') {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
       await onDismiss(activeTx.id);
+      if (count > 1) page.turn(1);
     } catch (err) {
       console.warn('Dismiss error:', err);
     }
@@ -259,7 +267,7 @@ export function LiveSmsRadarCard({
       </View>
 
       {/* Merchant & Amount */}
-      <View style={styles.heroRow}>
+      <Animated.View style={[styles.heroRow, page.style]}>
         <View style={styles.merchantSection}>
           <View style={[styles.catIconBox, { backgroundColor: palette.bgSubtle }]}>
             <Text style={styles.catEmoji}>{categoryEmoji}</Text>
@@ -284,7 +292,7 @@ export function LiveSmsRadarCard({
           {isCredit ? '+ ' : '- '}
           {formatPaise(activeTx.amountPaise)}
         </Text>
-      </View>
+      </Animated.View>
 
       {/* Raw SMS Excerpt */}
       {activeTx.note ? (
@@ -331,7 +339,7 @@ export function LiveSmsRadarCard({
         </Pressable>
 
         <Pressable
-          onPress={() => onOpenEditModal?.(activeTx) ?? onOpenFullInbox?.()}
+          onPress={() => onOpenEditModal ? onOpenEditModal(activeTx) : onOpenFullInbox?.()}
           style={({ pressed }) => [
             styles.secondaryBtn,
             { backgroundColor: palette.bgSubtle },
@@ -379,8 +387,8 @@ export function LiveSmsRadarCard({
             { backgroundColor: palette.brandPrimary },
             pressed && styles.pressed,
           ]}>
-          <Check color="#FFFFFF" size={15} strokeWidth={2.4} />
-          <Text style={styles.confirmBtnText}>
+          <Check color={palette.textInverse} size={15} strokeWidth={2.4} />
+          <Text style={[styles.confirmBtnText, { color: palette.textInverse }]}>
             {confirmingId === activeTx.id ? 'Saving…' : 'Confirm'}
           </Text>
         </Pressable>

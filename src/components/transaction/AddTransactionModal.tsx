@@ -1,13 +1,18 @@
+import { useReveal } from '@/components/ui/Presentation';
+import { themedStyles, useAppTheme } from '@/hooks/useAppTheme';
+import { MotionButton } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
 import React, { useState, useEffect } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -19,14 +24,14 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { useCategories } from '@/hooks/useCategories';
 import { CategoryEditorModal } from '@/components/category/CategoryEditorModal';
 import { Category3DIcon } from '@/components/ui/Category3DIcon';
-import { IndianCurrencyBg } from '@/components/ui/IndianCurrencyBg';
+import { Plus } from 'lucide-react-native';
 import { TransactionFeedbackModal } from '@/components/transaction/TransactionFeedbackModal';
 import {
   SplitFriendDraft,
   SplitToggleSection,
 } from '@/components/split/SplitToggleSection';
 import { formatPaise } from '@/domain/money/format';
-import { toPaise } from '@/domain/money/paise';
+import { parseEntryPaise, toPaise } from '@/domain/money/paise';
 import {
   buildSplitReminderMessage,
   splitEquallyPaise,
@@ -45,7 +50,7 @@ interface AddTransactionModalProps {
     accountId: string;
     note?: string;
     taxTag?: '80C' | '80D' | 'HRA' | null;
-  }) => void;
+  }) => Promise<void>;
 }
 
 export function AddTransactionModal({
@@ -53,16 +58,28 @@ export function AddTransactionModal({
   onClose,
   onSave,
 }: AddTransactionModalProps) {
+  const styles = useStyles();
+  const { palette } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { accounts } = useAccounts();
   const { expenseCategories, incomeCategories, createCategory } = useCategories();
   const [direction, setDirection] = useState<TransactionDirection>('debit');
   const [amountInput, setAmountInput] = useState('');
+  const amountField = React.useRef<React.ComponentRef<typeof TextInput>>(null);
+  const latestAmount = React.useRef('');
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const updateAmount = (text: string) => {
+    latestAmount.current = text;
+    setAmountInput(text);
+    setAmountError(null);
+  };
   const [merchant, setMerchant] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('cat_food');
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [note, setNote] = useState('');
   const [taxTag, setTaxTag] = useState<'80C' | '80D' | 'HRA' | null>(null);
+  const amountTop = React.useRef(0);
+  const formScroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
   const [showCustomCatEditor, setShowCustomCatEditor] = useState(false);
   const [splitEnabled, setSplitEnabled] = useState(false);
@@ -108,7 +125,7 @@ export function AddTransactionModal({
   };
 
   const resetForm = () => {
-    setAmountInput('');
+    updateAmount('');
     setMerchant('');
     setNote('');
     setTaxTag(null);
@@ -121,8 +138,52 @@ export function AddTransactionModal({
     ]);
   };
 
+  const [saving, setSaving] = useState(false);
+  const showEntry = visible && !feedbackData && !postSplitPrompt;
+  const reveal = useReveal(showEntry, onClose, 'entry');
+
+  // Android resizes the modal itself. Its bottom inset may include the entire IME.
+  // Never add that height to the save bar a second time.
+  useEffect(() => {
+    if (!showEntry) return;
+    const show = Keyboard.addListener('keyboardDidShow', () => {
+      setKeyboardOpen(true);
+      if (amountField.current?.isFocused()) {
+        formScroll.current?.scrollTo({ y: amountTop.current, animated: false });
+      }
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, [showEntry]);
+
+  useEffect(() => {
+    if (amountError) formScroll.current?.scrollTo({ y: amountTop.current, animated: false });
+  }, [amountError]);
+
+  const enteredPaise = parseEntryPaise(amountInput) ?? 0;
+  const actionLabel = saving ? 'Saving...'
+    : splitEnabled && !isIncome ? 'Save and split'
+    : enteredPaise > 0 ? 'Save ' + formatPaise(enteredPaise, { showPaise: true })
+    : isIncome ? 'Save income' : 'Save expense';
+
   const handleSave = async () => {
-    const paise = toPaise(amountInput);
+    if (saving) return;
+    setSaving(true);
+    try {
+      await saveEntry();
+    } catch {
+      setAmountError('Could not save. Check the entry and try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveEntry = async () => {
+    const paise = parseEntryPaise(latestAmount.current);
+    if (paise === null) {
+      setAmountError('Enter an amount with up to two decimal places.');
+      return;
+    }
     if (paise <= 0) {
       setAmountError('⚠️ Please enter a valid amount greater than ₹0');
       return;
@@ -176,7 +237,7 @@ export function AddTransactionModal({
       return;
     }
 
-    onSave({
+    await onSave({
       merchant: finalMerchant,
       amountPaise: paise,
       direction,
@@ -206,359 +267,323 @@ export function AddTransactionModal({
   return (
     <>
       <Modal
-        visible={visible && !feedbackData && !postSplitPrompt}
-        animationType="slide"
+        visible={showEntry}
+        onShow={() => setKeyboardOpen(Keyboard.isVisible())}
+        animationType="none"
         transparent
-        onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalOverlay}>
-        <View style={styles.sheetContainer}>
-          {/* ======================================================== */}
-          {/* ZONE 1: STICKY TOP COCKPIT HEADER (ALWAYS VISIBLE)        */}
-          {/* ======================================================== */}
-          <View style={styles.sheetTopRow}>
-            <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={12}>
-              <Text style={styles.closeBtnText}>✕</Text>
-            </Pressable>
+        onRequestClose={() => { if (!saving) reveal.dismiss(); }}>
+      <Animated.View style={[styles.modalOverlay, reveal.backdrop]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1, justifyContent: 'flex-end' }}>
+          <Animated.View
+            pointerEvents={saving ? 'none' : 'auto'}
+            style={[styles.sheetContainer, keyboardOpen && styles.typingSheet, reveal.surface]}>
+            <Animated.View style={[{ flex: 1 }, reveal.content]}>
+            <View style={styles.handle} />
+            <View style={styles.sheetTopRow}>
+              <MotionButton accessibilityLabel="Close" onPress={reveal.dismiss} style={styles.closeBtn} hitSlop={8}>
+                <Animated.View style={reveal.cross}>
+                  <Plus color={palette.textPrimary} size={20} style={{ transform: [{ rotate: '45deg' }] }} />
+                </Animated.View>
+              </MotionButton>
 
-            <View style={styles.headerTitleContainer}>
-              <Text
-                style={[
-                  styles.sheetTitle,
-                  isIncome && styles.sheetTitleIncome,
-                ]}>
-                {isIncome ? 'NEW INCOME INFLOW' : 'NEW EXPENSE OUTFLOW'}
-              </Text>
-              <View style={styles.headerTelemetryPill}>
-                <View
+              <View style={styles.headerTitleContainer}>
+                <Text
                   style={[
-                    styles.telemetryDot,
-                    isIncome && styles.telemetryDotIncome,
-                  ]}
-                />
-                <Text style={styles.telemetryText}>LOCAL VAULT</Text>
+                    styles.sheetTitle,
+                    isIncome && styles.sheetTitleIncome,
+                  ]}>
+                  {isIncome ? 'New income' : 'New expense'}
+                </Text>
               </View>
+
+              <Pressable onPress={resetForm} style={styles.resetBtn} hitSlop={12}>
+                <Text style={styles.resetBtnText}>Clear</Text>
+              </Pressable>
             </View>
 
-            <Pressable onPress={resetForm} style={styles.resetBtn} hitSlop={12}>
-              <Text style={styles.resetBtnText}>Clear</Text>
-            </Pressable>
-          </View>
-
-          {/* DUAL MODE COCKPIT SELECTOR (EXPENSE VS INCOME) */}
-          <View style={styles.directionToggleContainer}>
-            <Pressable
-              onPress={() => handleToggleDirection('debit')}
-              style={[
-                styles.directionBtn,
-                !isIncome && styles.directionBtnActiveDebit,
-              ]}>
-              <Text
-                style={[
-                  styles.directionBtnText,
-                  !isIncome && styles.directionBtnTextActive,
-                ]}>
-                💸 Expense
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => handleToggleDirection('credit')}
-              style={[
-                styles.directionBtn,
-                isIncome && styles.directionBtnActiveCredit,
-              ]}>
-              <Text
-                style={[
-                  styles.directionBtnText,
-                  isIncome && styles.directionBtnTextActive,
-                ]}>
-                💰 Income
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* ======================================================== */}
-          {/* ZONE 2: FLUID SCROLLABLE FORM BODY                        */}
-          {/* ======================================================== */}
-          <ScrollView
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
-            nestedScrollEnabled={true}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={true}
-            bounces={true}>
-            {/* Amount Hero Card with Indian Currency Coins & Watermark */}
-            <View
-              style={[
-                styles.amountHeroCard,
-                isIncome && styles.amountHeroCardIncome,
-              ]}>
-              <IndianCurrencyBg opacity={0.16} />
-
-              <View style={styles.amountTopMetaRow}>
-                <Text style={styles.amountLabel}>ENTER AMOUNT (INR)</Text>
-                <View
+            <ScrollView
+              ref={formScroll}
+              style={styles.scrollArea}
+              contentContainerStyle={styles.scrollContent}
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={true}
+              bounces={true}>
+              {/* Keep the mode switch in the scrollable region on short screens. */}
+              <View style={styles.directionToggleContainer}>
+                <Pressable
+                  onPress={() => handleToggleDirection('debit')}
                   style={[
-                    styles.directionBadge,
-                    isIncome
-                      ? styles.directionBadgeIncome
-                      : styles.directionBadgeExpense,
+                    styles.directionBtn,
+                    !isIncome && styles.directionBtnActiveDebit,
                   ]}>
                   <Text
                     style={[
-                      styles.directionBadgeText,
-                      isIncome
-                        ? styles.directionBadgeTextIncome
-                        : styles.directionBadgeTextExpense,
+                      styles.directionBtnText,
+                      !isIncome && styles.directionBtnTextActive,
                     ]}>
-                    {isIncome ? '+ INFLOW' : '- OUTFLOW'}
+                    Expense
                   </Text>
-                </View>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => handleToggleDirection('credit')}
+                  style={[
+                    styles.directionBtn,
+                    isIncome && styles.directionBtnActiveCredit,
+                  ]}>
+                  <Text
+                    style={[
+                      styles.directionBtnText,
+                      isIncome && styles.directionBtnTextActive,
+                    ]}>
+                    Income
+                  </Text>
+                </Pressable>
               </View>
 
-              <View style={styles.amountInputRow}>
-                <Text
-                  style={[
-                    styles.rupeePrefix,
-                    isIncome ? styles.rupeePrefixIncome : styles.rupeePrefixExpense,
-                  ]}>
-                  {isIncome ? '+ ₹' : '₹'}
+              <View
+                onLayout={event => { amountTop.current = Math.max(0, event.nativeEvent.layout.y - 8); }}
+                style={[
+                  styles.amountHeroCard,
+                  keyboardOpen && { paddingVertical: 10 },
+                  isIncome && styles.amountHeroCardIncome,
+                  !!amountError && { borderColor: palette.alertCrimson },
+                ]}>
+
+
+                <View style={styles.amountTopMetaRow}>
+                  <Text style={styles.amountLabel}>Amount in INR</Text>
+                </View>
+
+                <View style={styles.amountInputRow}>
+                  <Text
+                    style={[
+                      styles.rupeePrefix,
+                      isIncome ? styles.rupeePrefixIncome : styles.rupeePrefixExpense,
+                    ]}>
+                    {isIncome ? '+ ₹' : '₹'}
+                  </Text>
+                  <TextInput
+                    ref={amountField}
+                    accessibilityLabel={isIncome ? 'Income amount in rupees' : 'Expense amount in rupees'}
+                    value={amountInput}
+                    onChangeText={updateAmount}
+                    onFocus={() => formScroll.current?.scrollTo({ y: amountTop.current, animated: false })}
+                    inputMode="decimal"
+                    returnKeyType="done"
+                    onSubmitEditing={() => Keyboard.dismiss()}
+                    selectTextOnFocus={false}
+                    multiline={false}
+                    placeholder="0.00"
+                    placeholderTextColor={palette.textMuted}
+                    keyboardType="decimal-pad"
+                    style={[styles.amountTextInput, amountInput.length > 9 && { fontSize: 25 }]}
+                    autoFocus={false}
+                  />
+                </View>
+
+                {amountError ? (
+                  <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.errorBanner}>
+                    <Text style={styles.errorBannerText}>{amountError}</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {/* Merchant / Payee Input */}
+              <View style={styles.sectionBlock}>
+                <Text style={styles.sectionHeaderLabel}>
+                  {isIncome ? 'Received from' : 'Paid to'}
                 </Text>
                 <TextInput
-                  value={amountInput}
-                  onChangeText={(val) => {
-                    setAmountInput(val);
-                    if (amountError) setAmountError(null);
-                  }}
-                  placeholder="0.00"
-                  placeholderTextColor="#65738E"
-                  keyboardType="decimal-pad"
-                  style={styles.amountTextInput}
-                  autoFocus={false}
+                  value={merchant}
+                  onChangeText={setMerchant}
+                  placeholder={
+                    isIncome
+                      ? 'Employer or person'
+                      : 'Shop or person'
+                  }
+                  placeholderTextColor={palette.textMuted}
+                  style={styles.standardTextInput}
                 />
               </View>
 
-              {amountError ? (
-                <View style={styles.errorBanner}>
-                  <Text style={styles.errorBannerText}>{amountError}</Text>
-                </View>
-              ) : null}
-            </View>
-
-            {/* DUAL 3D CATEGORIES CAROUSEL */}
-            <View style={styles.sectionBlock}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionHeaderLabel}>
-                  {isIncome
-                    ? 'INCOME STREAM (3D ACTION ICONS)'
-                    : 'EXPENSE CATEGORY (3D ACTION ICONS)'}
-                </Text>
-                <Text style={styles.sectionSubCount}>
-                  {activeCategories.length} items
-                </Text>
-              </View>
-
-              <ScrollView
-                horizontal
-                nestedScrollEnabled={true}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.categoryScroll}>
-                {activeCategories.map((cat) => {
-                  const isSelected = selectedCategoryId === cat.id;
-
-                  return (
-                    <Pressable
-                      key={cat.id}
-                      onPress={() => setSelectedCategoryId(cat.id)}
-                      style={[
-                        styles.categoryItem,
-                        isSelected &&
-                          (isIncome
-                            ? styles.categoryItemSelectedIncome
-                            : styles.categoryItemSelected),
-                      ]}>
-                      <Category3DIcon
-                        emoji={cat.emoji}
-                        color={cat.color}
-                        gradientColors={cat.gradientColors}
-                        size={48}
-                        selected={isSelected}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.categoryName,
-                          isSelected &&
-                            (isIncome
-                              ? styles.categoryNameSelectedIncome
-                              : styles.categoryNameSelected),
-                        ]}>
-                        {cat.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-
-                {/* Quick Add Custom Category */}
-                <Pressable
-                  onPress={() => setShowCustomCatEditor(true)}
-                  style={[styles.categoryItem, styles.categoryItemCustom]}>
-                  <View style={styles.categoryCustomIconCircle}>
-                    <Text style={styles.categoryCustomPlus}>+</Text>
-                  </View>
-                  <Text numberOfLines={1} style={styles.categoryName}>
-                    + Custom
+              {/* DUAL 3D CATEGORIES CAROUSEL */}
+              <View style={styles.sectionBlock}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionHeaderLabel}>
+                    {isIncome
+                      ? 'Income source'
+                      : 'Expense category'}
                   </Text>
-                </Pressable>
-              </ScrollView>
-            </View>
+                  <Text style={styles.sectionSubCount}>
+                    {activeCategories.length} items
+                  </Text>
+                </View>
 
-            {/* Merchant / Payee Input */}
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeaderLabel}>
-                {isIncome ? 'PAYER / SOURCE' : 'MERCHANT / PAYEE'}
-              </Text>
-              <TextInput
-                value={merchant}
-                onChangeText={setMerchant}
-                placeholder={
-                  isIncome
-                    ? 'e.g. Google India, Client Milestone, Tenant'
-                    : 'e.g. Swiggy, Amazon, Uber, Indian Oil'
-                }
-                placeholderTextColor="#65738E"
-                style={styles.standardTextInput}
-              />
-            </View>
+                <ScrollView
+                  horizontal
+                  nestedScrollEnabled={true}
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.categoryScroll}>
+                  {activeCategories.map((cat) => {
+                    const isSelected = selectedCategoryId === cat.id;
 
-            {/* Account Selector */}
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeaderLabel}>
-                {isIncome ? 'DEPOSIT INTO ACCOUNT' : 'PAY FROM ACCOUNT'}
-              </Text>
-              <View style={styles.accountChipsRow}>
-                {accounts.map((acc) => {
-                  const isSelected = selectedAccountId === acc.id;
-
-                  return (
-                    <Pressable
-                      key={acc.id}
-                      onPress={() => setSelectedAccountId(acc.id)}
-                      style={[
-                        styles.accountChip,
-                        isSelected &&
-                          (isIncome
-                            ? styles.accountChipSelectedIncome
-                            : styles.accountChipSelected),
-                      ]}>
-                      <Text
+                    return (
+                      <Pressable
+                        key={cat.id}
+                        onPress={() => setSelectedCategoryId(cat.id)}
                         style={[
-                          styles.accountChipText,
+                          styles.categoryItem,
                           isSelected &&
                             (isIncome
-                              ? styles.accountChipTextSelectedIncome
-                              : styles.accountChipTextSelected),
+                              ? styles.categoryItemSelectedIncome
+                              : styles.categoryItemSelected),
                         ]}>
-                        {acc.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
+                        <Category3DIcon
+                          emoji={cat.emoji}
+                          color={cat.color}
+                          gradientColors={cat.gradientColors}
+                          size={48}
+                          selected={isSelected}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.categoryName,
+                            isSelected &&
+                              (isIncome
+                                ? styles.categoryNameSelectedIncome
+                                : styles.categoryNameSelected),
+                          ]}>
+                          {cat.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
 
-            {/* Break-Time Split With Friends (Expenses Only) */}
-            {!isIncome ? (
-              <SplitToggleSection
-                enabled={splitEnabled}
-                onToggleEnabled={setSplitEnabled}
-                totalPaidPaise={toPaise(amountInput)}
-                splitMode={splitMode}
-                onChangeSplitMode={setSplitMode}
-                friends={splitFriends}
-                onChangeFriends={setSplitFriends}
-              />
-            ) : null}
-
-            {/* Optional Note & Tax Tag */}
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeaderLabel}>OPTIONAL NOTE & TAX</Text>
-              <TextInput
-                value={note}
-                onChangeText={setNote}
-                placeholder={
-                  isIncome
-                    ? 'e.g. Annual bonus, Q3 invoice #4829'
-                    : 'e.g. Dinner with team, medical receipt'
-                }
-                placeholderTextColor="#65738E"
-                style={styles.standardTextInput}
-              />
-
-              <View style={styles.taxTagsRow}>
-                <Text style={styles.taxTagPrompt}>Tax Section:</Text>
-                {(['80C', '80D', 'HRA'] as const).map((tag) => (
+                  {/* Quick Add Custom Category */}
                   <Pressable
-                    key={tag}
-                    onPress={() => setTaxTag(taxTag === tag ? null : tag)}
-                    style={[
-                      styles.taxPill,
-                      taxTag === tag && styles.taxPillActive,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.taxPillText,
-                        taxTag === tag && styles.taxPillTextActive,
-                      ]}>
-                      {tag}
+                    onPress={() => setShowCustomCatEditor(true)}
+                    style={[styles.categoryItem, styles.categoryItemCustom]}>
+                    <View style={styles.categoryCustomIconCircle}>
+                      <Text style={styles.categoryCustomPlus}>+</Text>
+                    </View>
+                    <Text numberOfLines={1} style={styles.categoryName}>
+                      + Custom
                     </Text>
                   </Pressable>
-                ))}
+                </ScrollView>
               </View>
-            </View>
-          </ScrollView>
 
-          {/* ======================================================== */}
-          {/* ZONE 3: PERSISTENT DOCKED ACTION COCKPIT (ALWAYS VISIBLE) */}
-          {/* ======================================================== */}
-          <View
-            style={[
-              styles.dockedFooter,
-              { paddingBottom: Math.max(insets.bottom, 16) },
-            ]}>
-            {/* Local Privacy Micro-Telemetry */}
-            <View style={styles.privacyNoticeRow}>
-              <Text style={styles.privacyLockEmoji}>🔒</Text>
-              <Text style={styles.privacyNoticeText}>
-                100% On-Device Vault • Zero Cloud Sync • AES-256 Encrypted
-              </Text>
-            </View>
+              {/* Account Selector */}
+              <View style={styles.sectionBlock}>
+                <Text style={styles.sectionHeaderLabel}>
+                  {isIncome ? 'Deposit into' : 'Pay from'}
+                </Text>
+                <View style={styles.accountChipsRow}>
+                  {accounts.map((acc) => {
+                    const isSelected = selectedAccountId === acc.id;
 
-            {/* Radiant Action Button */}
-            <Pressable
-              onPress={handleSave}
-              style={({ pressed }) => [
-                styles.saveButton,
-                isIncome && styles.saveButtonIncome,
-                pressed && styles.saveButtonPressed,
+                    return (
+                      <Pressable
+                        key={acc.id}
+                        onPress={() => setSelectedAccountId(acc.id)}
+                        style={[
+                          styles.accountChip,
+                          isSelected &&
+                            (isIncome
+                              ? styles.accountChipSelectedIncome
+                              : styles.accountChipSelected),
+                        ]}>
+                        <Text
+                          style={[
+                            styles.accountChipText,
+                            isSelected &&
+                              (isIncome
+                                ? styles.accountChipTextSelectedIncome
+                                : styles.accountChipTextSelected),
+                          ]}>
+                          {acc.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* Break-Time Split With Friends (Expenses Only) */}
+              {!isIncome ? (
+                <SplitToggleSection
+                  enabled={splitEnabled}
+                  onToggleEnabled={setSplitEnabled}
+                  totalPaidPaise={enteredPaise}
+                  splitMode={splitMode}
+                  onChangeSplitMode={setSplitMode}
+                  friends={splitFriends}
+                  onChangeFriends={setSplitFriends}
+                />
+              ) : null}
+
+              {/* Optional Note & Tax Tag */}
+              <View style={styles.sectionBlock}>
+                <Text style={styles.sectionHeaderLabel}>Note and tax tag</Text>
+                <TextInput
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder={
+                    isIncome
+                      ? 'e.g. Annual bonus, Q3 invoice #4829'
+                      : 'e.g. Dinner with team, medical receipt'
+                  }
+                  placeholderTextColor={palette.textMuted}
+                  style={styles.standardTextInput}
+                />
+
+                <View style={styles.taxTagsRow}>
+                  <Text style={styles.taxTagPrompt}>Tax Section:</Text>
+                  {(['80C', '80D', 'HRA'] as const).map((tag) => (
+                    <Pressable
+                      key={tag}
+                      onPress={() => setTaxTag(taxTag === tag ? null : tag)}
+                      style={[
+                        styles.taxPill,
+                        taxTag === tag && styles.taxPillActive,
+                      ]}>
+                      <Text
+                        style={[
+                          styles.taxPillText,
+                          taxTag === tag && styles.taxPillTextActive,
+                        ]}>
+                        {tag}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            </ScrollView>
+
+            <View
+              style={[
+                styles.dockedFooter,
+                { paddingBottom: keyboardOpen ? 10 : Math.max(12, Math.min(insets.bottom, 40)) },
               ]}>
-              <Text
-                style={[
-                  styles.saveButtonText,
-                  isIncome && styles.saveButtonTextIncome,
-                ]}>
-                {isIncome
-                  ? '⚡ SAVE INCOME INFLOW'
-                  : splitEnabled
-                  ? '⚡ SAVE & SPLIT BILL'
-                  : '⚡ SAVE EXPENSE OUTFLOW'}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
+              <MotionButton
+                onPress={handleSave}
+                disabled={saving}
+                accessibilityState={{ busy: saving }}
+                style={[styles.saveButton, isIncome && styles.saveButtonIncome]}>
+                <Text style={[styles.saveButtonText, isIncome && styles.saveButtonTextIncome]}>
+                  {actionLabel}
+                </Text>
+              </MotionButton>
+            </View>
+          </Animated.View>
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </Animated.View>
     </Modal>
 
     {feedbackData && (
@@ -652,22 +677,33 @@ export function AddTransactionModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: palette.bgModalOverlay,
     justifyContent: 'flex-end',
   },
+  handle: {
+    alignSelf: 'center', width: 40, height: 4, marginTop: 10,
+    borderRadius: 2, backgroundColor: palette.borderStrong,
+  },
   sheetContainer: {
-    backgroundColor: '#0D111A',
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 560,
+    backgroundColor: palette.bgSurface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
     height: '88%',
     maxHeight: '92%',
     flexDirection: 'column',
     overflow: 'hidden',
+  },
+  typingSheet: {
+    height: '96%',
+    maxHeight: '96%',
   },
   sheetTopRow: {
     flexDirection: 'row',
@@ -677,53 +713,29 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: palette.borderHairline,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  closeBtnText: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   headerTitleContainer: {
     alignItems: 'center',
     gap: 3,
   },
   sheetTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFB800',
-    letterSpacing: 1.1,
+    fontSize: 21,
+    lineHeight: 32,
+    fontWeight: '600',
+    color: palette.textPrimary,
+    letterSpacing: 0.2,
   },
   sheetTitleIncome: {
-    color: '#00E676',
-  },
-  headerTelemetryPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  telemetryDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#FFB800',
-  },
-  telemetryDotIncome: {
-    backgroundColor: '#00E676',
-  },
-  telemetryText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#65738E',
-    letterSpacing: 0.8,
+    color: palette.incomePositive,
   },
   resetBtn: {
     paddingHorizontal: 8,
@@ -732,18 +744,16 @@ const styles = StyleSheet.create({
   resetBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8E9BB0',
+    color: palette.textSecondary,
   },
   directionToggleContainer: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 16,
     padding: 4,
-    marginHorizontal: 20,
-    marginTop: 12,
-    marginBottom: 4,
+    marginBottom: 0,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: palette.borderHairline,
   },
   directionBtn: {
     flex: 1,
@@ -752,22 +762,22 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   directionBtnActiveDebit: {
-    backgroundColor: 'rgba(255, 59, 48, 0.16)',
+    backgroundColor: palette.bgSurface,
     borderWidth: 1,
-    borderColor: '#FF3B30',
+    borderColor: palette.brandPrimary,
   },
   directionBtnActiveCredit: {
-    backgroundColor: 'rgba(0, 230, 118, 0.16)',
+    backgroundColor: palette.bgSurface,
     borderWidth: 1,
-    borderColor: '#00E676',
+    borderColor: palette.brandPrimary,
   },
   directionBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#8E9BB0',
+    color: palette.textSecondary,
   },
   directionBtnTextActive: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   scrollArea: {
     flex: 1,
@@ -777,19 +787,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 24,
-    gap: 16,
+    gap: 12,
   },
   amountHeroCard: {
-    backgroundColor: 'rgba(15, 19, 28, 0.95)',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 184, 0, 0.25)',
+    borderColor: palette.brandBorder,
     position: 'relative',
     overflow: 'hidden',
   },
   amountHeroCardIncome: {
-    borderColor: 'rgba(0, 230, 118, 0.3)',
+    borderColor: palette.brandBorder,
   },
   amountTopMetaRow: {
     flexDirection: 'row',
@@ -798,36 +808,10 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   amountLabel: {
-    fontSize: 10.5,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 1.2,
-  },
-  directionBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: 8,
-  },
-  directionBadgeExpense: {
-    backgroundColor: 'rgba(255, 59, 48, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 59, 48, 0.4)',
-  },
-  directionBadgeIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.4)',
-  },
-  directionBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  directionBadgeTextExpense: {
-    color: '#FF6B6B',
-  },
-  directionBadgeTextIncome: {
-    color: '#00E676',
+    color: palette.textSecondary,
+    letterSpacing: 0.2,
   },
   amountInputRow: {
     flexDirection: 'row',
@@ -839,29 +823,36 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   rupeePrefixExpense: {
-    color: '#FFB800',
+    color: palette.brandPrimary,
   },
   rupeePrefixIncome: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   amountTextInput: {
+    minWidth: 0,
+    minHeight: 52,
+    paddingHorizontal: 0,
+    paddingVertical: 2,
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+    fontVariant: ['tabular-nums'],
     flex: 1,
-    fontSize: 34,
-    fontWeight: '900',
-    color: '#FFFFFF',
+    fontSize: 36,
+    fontWeight: '600',
+    color: palette.textPrimary,
     letterSpacing: 0.5,
   },
   errorBanner: {
     marginTop: 10,
-    backgroundColor: 'rgba(255, 59, 48, 0.15)',
+    backgroundColor: palette.alertSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255, 59, 48, 0.4)',
+    borderColor: palette.brandBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
   errorBannerText: {
-    color: '#FF6B6B',
+    color: palette.textPrimary,
     fontSize: 11.5,
     fontWeight: '700',
     letterSpacing: 0.2,
@@ -875,15 +866,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionHeaderLabel: {
-    fontSize: 10.5,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 1,
+    color: palette.textSecondary,
+    letterSpacing: 0.2,
   },
   sectionSubCount: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#65738E',
+    color: palette.textMuted,
   },
   categoryScroll: {
     gap: 12,
@@ -898,33 +889,34 @@ const styles = StyleSheet.create({
     width: 68,
   },
   categoryItemSelected: {
-    backgroundColor: 'rgba(255, 184, 0, 0.12)',
+    backgroundColor: palette.brandSoft,
   },
   categoryItemSelectedIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.14)',
+    backgroundColor: palette.brandSoft,
   },
   categoryName: {
     fontSize: 10.5,
     fontWeight: '600',
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     textAlign: 'center',
   },
   categoryNameSelected: {
-    color: '#FFB800',
+    color: palette.brandPrimary,
     fontWeight: '800',
   },
   categoryNameSelectedIncome: {
-    color: '#00E676',
+    color: palette.incomePositive,
     fontWeight: '800',
   },
   standardTextInput: {
-    backgroundColor: '#0F131C',
+    minHeight: 48,
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     borderRadius: 14,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 14,
   },
   accountChipsRow: {
@@ -933,32 +925,32 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   accountChip: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     borderRadius: 12,
     paddingVertical: 8,
     paddingHorizontal: 12,
   },
   accountChipSelected: {
-    backgroundColor: 'rgba(255, 184, 0, 0.15)',
-    borderColor: '#FFB800',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   accountChipSelectedIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.15)',
-    borderColor: '#00E676',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   accountChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   accountChipTextSelected: {
-    color: '#FFB800',
+    color: palette.brandPrimary,
     fontWeight: '700',
   },
   accountChipTextSelectedIncome: {
-    color: '#00E676',
+    color: palette.incomePositive,
     fontWeight: '700',
   },
   taxTagsRow: {
@@ -969,103 +961,78 @@ const styles = StyleSheet.create({
   },
   taxTagPrompt: {
     fontSize: 11,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     fontWeight: '500',
   },
   taxPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: palette.bgSubtle,
   },
   taxPillActive: {
-    backgroundColor: 'rgba(255, 184, 0, 0.25)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: '#FFB800',
+    borderColor: palette.brandPrimary,
   },
   taxPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#8E9BB0',
+    color: palette.textSecondary,
   },
   taxPillTextActive: {
-    color: '#FFB800',
+    color: palette.brandPrimary,
   },
   dockedFooter: {
-    backgroundColor: '#0A0D15',
+    backgroundColor: palette.bgSubtle,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: palette.borderHairline,
     paddingHorizontal: 20,
     paddingTop: 12,
     gap: 8,
   },
-  privacyNoticeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingBottom: 2,
-  },
-  privacyLockEmoji: {
-    fontSize: 11,
-  },
-  privacyNoticeText: {
-    fontSize: 10.5,
-    color: '#65738E',
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
   saveButton: {
-    backgroundColor: '#FFB800',
+    backgroundColor: palette.brandPrimary,
     paddingVertical: 15,
+    minHeight: 48,
     borderRadius: 16,
     alignItems: 'center',
-    shadowColor: '#FFB800',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.45,
-    shadowRadius: 14,
-    elevation: 8,
   },
   saveButtonIncome: {
-    backgroundColor: '#00E676',
-    shadowColor: '#00E676',
-  },
-  saveButtonPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.99 }],
+    backgroundColor: palette.brandPrimary,
   },
   saveButtonText: {
-    fontSize: 14.5,
-    fontWeight: '900',
-    color: '#07090E',
-    letterSpacing: 0.6,
+    fontSize: 16,
+    fontWeight: '600',
+    color: palette.textInverse,
+    letterSpacing: 0,
   },
   saveButtonTextIncome: {
-    color: '#07090E',
+    color: palette.textInverse,
   },
   categoryItemCustom: {
     borderStyle: 'dashed',
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: palette.borderHairline,
+    backgroundColor: palette.bgSubtle,
   },
   categoryCustomIconCircle: {
     width: 48,
     height: 48,
     borderRadius: 16,
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: palette.borderHairline,
   },
   categoryCustomPlus: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 24,
     fontWeight: '800',
   },
   splitPromptOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    backgroundColor: palette.bgModalOverlay,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -1073,25 +1040,25 @@ const styles = StyleSheet.create({
   splitPromptCard: {
     width: '100%',
     maxWidth: 390,
-    backgroundColor: '#121826',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.25)',
+    borderColor: palette.brandBorder,
     padding: 20,
     gap: 12,
   },
   splitPromptTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   splitPromptSub: {
     fontSize: 13,
-    color: '#8A96AD',
+    color: palette.textSecondary,
     lineHeight: 18,
   },
   splitPromptList: {
-    backgroundColor: '#0A0E17',
+    backgroundColor: palette.bgSurface,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -1106,15 +1073,15 @@ const styles = StyleSheet.create({
   splitPromptName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   splitPromptOwed: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#00F0FF',
+    color: palette.brandPrimary,
   },
   waRemindBtn: {
-    backgroundColor: 'rgba(0, 230, 118, 0.14)',
+    backgroundColor: palette.brandSoft,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
@@ -1122,10 +1089,10 @@ const styles = StyleSheet.create({
   waRemindText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   splitPromptDoneBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: palette.brandPrimary,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
@@ -1134,6 +1101,6 @@ const styles = StyleSheet.create({
   splitPromptDoneText: {
     fontSize: 14.5,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
-});
+}));

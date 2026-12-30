@@ -1,55 +1,47 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { AppPalette, DarkPalette, LightPalette } from '@/constants/theme';
+import { DarkPalette, LightPalette } from '@/constants/theme';
 import { settingsRepo } from '@/data/repositories/settingsRepo';
-import { ThemePreference } from '@/domain/profile/types';
+import { DEFAULT_EXPERIENCE } from '@/domain/profile/types';
 
-/**
- * Resolves the active Warm Daylight (Light) or Quiet Charcoal (Dark) palette
- * from the user's saved theme preference ('system' | 'light' | 'dark').
- */
-export function useAppTheme(): {
-  palette: AppPalette;
-  isDark: boolean;
-  preference: ThemePreference;
-} {
-  const systemScheme = useColorScheme();
-  const [preference, setPreference] = useState<ThemePreference>('system');
-
+// Subscribe once for the whole UI, including modals and recycled transaction rows.
+export function useAppearance() {
+  const system = useColorScheme();
+  const [experience, setExperience] = useState(DEFAULT_EXPERIENCE);
   useEffect(() => {
-    let active = true;
-
-    const loadPref = () => {
-      settingsRepo
-        .get('experience')
-        .then((exp) => {
-          if (active) {
-            setPreference(exp.themeMode ?? 'system');
-          }
-        })
-        .catch(() => {
-          if (active) setPreference('system');
-        });
+    let revision = 0;
+    const refresh = () => {
+      const current = ++revision;
+      settingsRepo.get('experience').then((next) => {
+        if (current === revision) setExperience(next);
+      }).catch(() => {});
     };
-
-    loadPref();
-    const unsub = settingsRepo.subscribe(loadPref);
-    return () => {
-      active = false;
-      unsub();
-    };
+    refresh();
+    const unsubscribe = settingsRepo.subscribe(refresh);
+    return () => { revision++; unsubscribe(); };
   }, []);
 
-  const resolvedMode: 'light' | 'dark' =
-    preference === 'system'
-      ? systemScheme === 'dark'
-        ? 'dark'
-        : 'light'
-      : preference;
+  return useMemo(() => {
+    const preference = experience.themeMode ?? 'system';
+    const isDark = (preference === 'system' ? system : preference) === 'dark';
+    return { palette: isDark ? DarkPalette : LightPalette, isDark, preference, experience };
+  }, [experience, system]);
+}
 
-  const isDark = resolvedMode === 'dark';
-  const palette = isDark ? DarkPalette : LightPalette;
+export const AppearanceContext = createContext<ReturnType<typeof useAppearance> | null>(null);
 
-  return { palette, isDark, preference };
+export function useAppTheme() {
+  const theme = useContext(AppearanceContext);
+  if (!theme) throw new Error('Missing KasuPilot appearance provider');
+  return theme;
+}
+
+// Build both palettes once instead of recreating styles on every render.
+export function themedStyles<T>(factory: (palette: typeof LightPalette) => T) {
+  const light = factory(LightPalette);
+  const dark = factory(DarkPalette);
+  return function useStyles() {
+    return useAppTheme().isDark ? dark : light;
+  };
 }

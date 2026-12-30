@@ -1,5 +1,7 @@
+import { themedStyles } from '@/hooks/useAppTheme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   ActivityIndicator,
   Alert,
@@ -8,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -20,9 +21,7 @@ import { loanRepo } from '@/data/repositories/loanRepo';
 import { calculateEmi } from '@/domain/loans/amortisation';
 import {
   emiTooLowToRepay,
-  instalmentsDueSoFar,
   outstandingAfter,
-  startDateFromFirstEmi,
 } from '@/domain/loans/schedule';
 import { formatPaise } from '@/domain/money/format';
 import { paiseFromRupees, rupeesFromPaise } from '@/domain/money/paise';
@@ -47,6 +46,7 @@ const LENDER_PRESETS = [
 ];
 
 export default function LoanFormScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -82,12 +82,12 @@ export default function LoanFormScreen() {
 
   // Instalments paid & Outstanding
   const [monthsPaidStr, setMonthsPaidStr] = useState('0');
-  const [balanceRupees, setBalanceRupees] = useState('');
-  const [hasManuallyEditedBalance, setHasManuallyEditedBalance] = useState(false);
+  const [enteredBalance, setEnteredBalance] = useState<string | null>(null);
 
   // Processing Fee & Account
   const [feeRupees, setFeeRupees] = useState('0');
-  const [selectedAccountId, setSelectedAccountId] = useState<string>('');
+  const [accountChoice, setSelectedAccountId] = useState('');
+  const selectedAccountId = accountChoice || accounts[0]?.id || '';
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -99,13 +99,6 @@ export default function LoanFormScreen() {
       color: a.color ?? '#00F0FF',
     }));
   }, [accounts]);
-
-  // Default account selection
-  useEffect(() => {
-    if (!selectedAccountId && accounts.length > 0) {
-      setSelectedAccountId(accounts[0].id);
-    }
-  }, [accounts, selectedAccountId]);
 
   // Load existing loan in edit mode
   useEffect(() => {
@@ -147,8 +140,7 @@ export default function LoanFormScreen() {
         setCustomEmiRupees(rupeesFromPaise(loan.emiPaise).toString());
 
         setMonthsPaidStr(loan.monthsPaid.toString());
-        setBalanceRupees(rupeesFromPaise(loan.balancePaise).toString());
-        setHasManuallyEditedBalance(true);
+        setEnteredBalance(rupeesFromPaise(loan.balancePaise).toString());
 
         setFeeRupees(rupeesFromPaise(loan.processingFeePaise ?? 0).toString());
         setSelectedAccountId(loan.accountId);
@@ -181,14 +173,13 @@ export default function LoanFormScreen() {
     ? paiseFromRupees(parseFloat(customEmiRupees.trim()) || 0)
     : autoEmiPaise;
 
-  // Auto-update balance suggestion if user hasn't manually overridden it
-  useEffect(() => {
-    if (isEdit || hasManuallyEditedBalance) return;
-    if (principalPaise > 0 && annualRateBps > 0 && activeEmiPaise > 0) {
-      const suggested = outstandingAfter(principalPaise, annualRateBps, activeEmiPaise, monthsPaid);
-      setBalanceRupees(rupeesFromPaise(suggested).toString());
-    }
-  }, [principalPaise, annualRateBps, activeEmiPaise, monthsPaid, isEdit, hasManuallyEditedBalance]);
+  // A loaded or manually edited balance takes precedence, even when cleared.
+  const balanceRupees = useMemo(() => {
+    if (enteredBalance !== null) return enteredBalance;
+    if (isEdit || principalPaise <= 0 || annualRateBps <= 0 || activeEmiPaise <= 0) return '';
+    const suggested = outstandingAfter(principalPaise, annualRateBps, activeEmiPaise, monthsPaid);
+    return rupeesFromPaise(suggested).toString();
+  }, [enteredBalance, isEdit, principalPaise, annualRateBps, activeEmiPaise, monthsPaid]);
 
   // Check if EMI is too low
   const isEmiTooLow = useMemo(() => {
@@ -351,16 +342,16 @@ export default function LoanFormScreen() {
             <Pressable onPress={() => router.back()} hitSlop={10}>
               <Text style={styles.backBtn}>‹ Cockpit</Text>
             </Pressable>
-            <Text style={styles.headerTitle}>{isEdit ? 'EDIT LOAN' : 'NEW LOAN FACILITY'}</Text>
+            <Text style={styles.headerTitle}>{isEdit ? 'EDIT LOAN' : 'New loan'}</Text>
             <View style={{ width: 44 }} />
           </View>
 
           {/* Form Card 1: Identity */}
           <View style={[styles.sectionCard, { width: contentWidth }]}>
-            <Text style={styles.cardHeaderTitle}>1. LOAN IDENTITY</Text>
+            <Text style={styles.cardHeaderTitle}>1. Loan details</Text>
 
             <Field
-              label="LOAN NAME"
+              label="Loan name"
               value={name}
               onChangeText={setName}
               placeholder="e.g. Tata Nexon EV Loan"
@@ -368,14 +359,14 @@ export default function LoanFormScreen() {
             />
 
             <ChipGroup
-              label="ASSET CLASS / TYPE"
+              label="Loan type"
               options={LOAN_TYPE_OPTIONS}
               selected={type}
               onSelect={setType}
             />
 
             <ChipGroup
-              label="LENDING INSTITUTION"
+              label="Lender"
               options={lenderOptions}
               selected={lenderPreset}
               onSelect={setLenderPreset}
@@ -384,7 +375,7 @@ export default function LoanFormScreen() {
 
             {lenderPreset === 'Other' ? (
               <Field
-                label="CUSTOM LENDER NAME"
+                label="Custom lender name"
                 value={customLender}
                 onChangeText={setCustomLender}
                 placeholder="e.g. Bajaj Finserv"
@@ -398,7 +389,7 @@ export default function LoanFormScreen() {
             <Text style={styles.cardHeaderTitle}>2. PRINCIPAL & INTEREST</Text>
 
             <Field
-              label="LOAN AMOUNT (PRINCIPAL)"
+              label="Loan amount (principal)"
               value={principalRupees}
               onChangeText={setPrincipalRupees}
               placeholder="e.g. 1200000"
@@ -409,7 +400,7 @@ export default function LoanFormScreen() {
 
             <View style={styles.row}>
               <Field
-                label="INTEREST RATE (% P.A.)"
+                label="Interest rate (% P.A.)"
                 value={ratePercent}
                 onChangeText={setRatePercent}
                 placeholder="e.g. 8.75"
@@ -420,7 +411,7 @@ export default function LoanFormScreen() {
               />
 
               <Field
-                label="TENURE (MONTHS)"
+                label="Tenure (months)"
                 value={tenureMonthsStr}
                 onChangeText={setTenureMonthsStr}
                 placeholder="60"
@@ -434,14 +425,14 @@ export default function LoanFormScreen() {
 
           {/* Form Card 3: Timeline & EMI */}
           <View style={[styles.sectionCard, { width: contentWidth }]}>
-            <Text style={styles.cardHeaderTitle}>3. REPAYMENT TIMELINE & EMI</Text>
+            <Text style={styles.cardHeaderTitle}>3. Repayment schedule</Text>
 
             {/* First EMI Date */}
             <View>
-              <Text style={styles.inputGroupLabel}>FIRST EMI COMMENCEMENT DATE</Text>
+              <Text style={styles.inputGroupLabel}>First EMI date</Text>
               <View style={styles.dateRow}>
                 <Field
-                  label="DAY"
+                  label="Day"
                   value={firstEmiDay}
                   onChangeText={setFirstEmiDay}
                   placeholder="DD"
@@ -450,7 +441,7 @@ export default function LoanFormScreen() {
                   style={{ flex: 1 }}
                 />
                 <Field
-                  label="MONTH"
+                  label="Month"
                   value={firstEmiMonth}
                   onChangeText={setFirstEmiMonth}
                   placeholder="MM"
@@ -459,7 +450,7 @@ export default function LoanFormScreen() {
                   style={{ flex: 1 }}
                 />
                 <Field
-                  label="YEAR"
+                  label="Year"
                   value={firstEmiYear}
                   onChangeText={setFirstEmiYear}
                   placeholder="YYYY"
@@ -473,7 +464,7 @@ export default function LoanFormScreen() {
 
             {/* EMI Mode Toggle */}
             <ChipGroup
-              label="MONTHLY EMI VALUATION"
+              label="Monthly EMI"
               options={emiToggleOptions}
               selected={emiIsCustom}
               onSelect={setEmiIsCustom}
@@ -481,7 +472,7 @@ export default function LoanFormScreen() {
 
             {emiIsCustom ? (
               <Field
-                label="BANK'S EXACT MONTHLY EMI"
+                label="Bank's exact monthly EMI"
                 value={customEmiRupees}
                 onChangeText={setCustomEmiRupees}
                 placeholder="e.g. 24500"
@@ -492,7 +483,7 @@ export default function LoanFormScreen() {
               />
             ) : (
               <View style={styles.computedEmiBox}>
-                <Text style={styles.computedEmiLabel}>ACTUARIAL REDUCING EMI</Text>
+                <Text style={styles.computedEmiLabel}>Estimated EMI</Text>
                 <Text style={styles.computedEmiValue}>{formatPaise(autoEmiPaise)} / mo</Text>
                 <Text style={styles.computedEmiSub}>
                   Exact mathematical reducing-balance calculation based on tenure and APR.
@@ -503,7 +494,7 @@ export default function LoanFormScreen() {
 
             {/* Instalments Paid */}
             <Field
-              label="EMIS ALREADY PAID"
+              label="EMIs paid"
               value={monthsPaidStr}
               onChangeText={setMonthsPaidStr}
               placeholder="0"
@@ -515,15 +506,12 @@ export default function LoanFormScreen() {
 
           {/* Form Card 4: Ledger & Balances */}
           <View style={[styles.sectionCard, { width: contentWidth }]}>
-            <Text style={styles.cardHeaderTitle}>4. LEDGER INTEGRATION</Text>
+            <Text style={styles.cardHeaderTitle}>4. Payment account</Text>
 
             <Field
-              label="CURRENT OUTSTANDING BALANCE"
+              label="Outstanding balance"
               value={balanceRupees}
-              onChangeText={(text) => {
-                setBalanceRupees(text);
-                setHasManuallyEditedBalance(true);
-              }}
+              onChangeText={setEnteredBalance}
               placeholder="0.00"
               prefix="₹"
               keyboardType="numeric"
@@ -532,7 +520,7 @@ export default function LoanFormScreen() {
             />
 
             <Field
-              label="PROCESSING FEE (OPTIONAL)"
+              label="Processing fee (optional)"
               value={feeRupees}
               onChangeText={setFeeRupees}
               placeholder="0.00"
@@ -542,7 +530,7 @@ export default function LoanFormScreen() {
 
             {/* Debit Account Chips */}
             <ChipGroup
-              label="PAY EMI FROM ACCOUNT"
+              label="Pay EMI from account"
               options={accountOptions}
               selected={selectedAccountId}
               onSelect={setSelectedAccountId}
@@ -553,7 +541,7 @@ export default function LoanFormScreen() {
           {/* Save & Actions */}
           <View style={[{ width: contentWidth, gap: Spacing.three, marginTop: Spacing.two }]}>
             <PrimaryButton
-              label={isEdit ? 'UPDATE LOAN FACILITY' : 'COMMISSION LOAN TO COCKPIT'}
+              label={isEdit ? 'UPDATE LOAN FACILITY' : 'Commission loan to cockpit'}
               tone="accent"
               loading={submitting}
               onPress={handleSave}
@@ -561,7 +549,7 @@ export default function LoanFormScreen() {
 
             {isEdit ? (
               <PrimaryButton
-                label="DELETE LOAN"
+                label="Delete loan"
                 tone="danger"
                 loading={deleting}
                 onPress={handleDelete}
@@ -574,35 +562,35 @@ export default function LoanFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#07090E' },
+const useStyles = themedStyles((palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.bgCanvas },
   center: { justifyContent: 'center', alignItems: 'center' },
   scrollContent: { alignItems: 'center', gap: Spacing.four, paddingHorizontal: Spacing.four },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backBtn: { color: '#00F0FF', fontSize: 15, fontWeight: '700' },
-  headerTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', letterSpacing: 1.5 },
+  backBtn: { color: palette.brandPrimary, fontSize: 15, fontWeight: '700' },
+  headerTitle: { color: palette.textPrimary, fontSize: 15, fontWeight: '800', letterSpacing: 0.2 },
   sectionCard: {
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: palette.brandBorder,
     padding: Spacing.four,
     gap: Spacing.four,
   },
-  cardHeaderTitle: { color: '#8A96AD', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  cardHeaderTitle: { color: palette.textSecondary, fontSize: 11, fontWeight: '800', letterSpacing: 0.2 },
   row: { flexDirection: 'row', gap: Spacing.three },
   dateRow: { flexDirection: 'row', gap: Spacing.two },
-  inputGroupLabel: { color: '#8A96AD', fontSize: 11, fontWeight: '700', marginBottom: 8, letterSpacing: 1 },
+  inputGroupLabel: { color: palette.textSecondary, fontSize: 11, fontWeight: '700', marginBottom: 8, letterSpacing: 0.2 },
   computedEmiBox: {
-    backgroundColor: 'rgba(0,240,255,0.05)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(0,240,255,0.2)',
+    borderColor: palette.brandBorder,
     borderRadius: 14,
     padding: Spacing.three,
     gap: 4,
   },
-  computedEmiLabel: { color: '#00F0FF', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
-  computedEmiValue: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
-  computedEmiSub: { color: '#8A96AD', fontSize: 11, lineHeight: 15 },
-  errorInline: { color: '#FF6B61', fontSize: 11, fontWeight: '600', marginTop: 4 },
-});
+  computedEmiLabel: { color: palette.brandPrimary, fontSize: 10, fontWeight: '800', letterSpacing: 0.2 },
+  computedEmiValue: { color: palette.textPrimary, fontSize: 22, fontWeight: '900' },
+  computedEmiSub: { color: palette.textSecondary, fontSize: 11, lineHeight: 15 },
+  errorInline: { color: palette.alertCrimson, fontSize: 11, fontWeight: '600', marginTop: 4 },
+}));

@@ -1,3 +1,5 @@
+import { sheetIn } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -110,12 +112,12 @@ export function DeveloperDossierModal({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent
       onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View
+        <Animated.View entering={sheetIn}
           style={[
             styles.sheet,
             { paddingBottom: Math.max(insets.bottom + 20, 24) },
@@ -229,7 +231,7 @@ export function DeveloperDossierModal({
             {/* 4. Tech Engine Signature */}
            
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

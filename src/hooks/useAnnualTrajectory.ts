@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import {
   AnnualTrajectoryResult,
   MonthlyDailyTrajectoryResult,
@@ -25,44 +25,35 @@ export function useAnnualTrajectory(initialYear?: number, initialMonth?: number)
 
   const [annualData, setAnnualData] = useState<AnnualTrajectoryResult | null>(null);
   const [dailyData, setDailyData] = useState<MonthlyDailyTrajectoryResult | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [failed, setFailed] = useState<string>();
 
-  const reload = useCallback(() => {
-    Promise.all([
-      trajectoryRepo.getAnnualTrajectory(year, timeframe),
-      trajectoryRepo.getMonthlyDailyTrajectory(year, selectedMonthNumber),
-      trajectoryRepo.getAvailableYears(),
-    ])
-      .then(([trajectory, daily, yrs]) => {
-        setAnnualData(trajectory);
-        setDailyData(daily);
-        setAvailableYears(yrs);
-        setLoading(false);
-      })
-      .catch((e) => {
-        console.warn('[useAnnualTrajectory] Load error:', e);
-        setLoading(false);
-      });
-  }, [year, timeframe, selectedMonthNumber]);
+  const dailyYear = timeframe === 'FY' && selectedMonthNumber <= 3 ? year + 1 : year;
+  const [revision, refresh] = useReducer((n: number) => n + 1, 0);
+
+  const query = [year, timeframe, selectedMonthNumber, revision].join('/');
+  const loading = failed !== query && (annualData?.year !== year || annualData.timeframe !== timeframe ||
+    dailyData?.year !== dailyYear || dailyData.monthNumber !== selectedMonthNumber);
 
   useEffect(() => {
     let active = true;
+    let request = 0;
     const loadData = () => {
+      const id = ++request;
       Promise.all([
         trajectoryRepo.getAnnualTrajectory(year, timeframe),
-        trajectoryRepo.getMonthlyDailyTrajectory(year, selectedMonthNumber),
+        trajectoryRepo.getMonthlyDailyTrajectory(dailyYear, selectedMonthNumber),
         trajectoryRepo.getAvailableYears(),
       ])
         .then(([trajectory, daily, yrs]) => {
-          if (!active) return;
+          if (!active || id !== request) return;
           setAnnualData(trajectory);
           setDailyData(daily);
           setAvailableYears(yrs);
-          setLoading(false);
+          setFailed(undefined);
         })
         .catch((e) => {
           console.warn('[useAnnualTrajectory] Load error:', e);
-          if (active) setLoading(false);
+          if (active && id === request) setFailed(query);
         });
     };
 
@@ -74,31 +65,24 @@ export function useAnnualTrajectory(initialYear?: number, initialMonth?: number)
       active = false;
       unsub();
     };
-  }, [year, timeframe, selectedMonthNumber]);
+  }, [year, timeframe, selectedMonthNumber, dailyYear, query]);
 
   const toggleLineIsolation = useCallback((key: 'inflow' | 'outflow' | 'cumulative') => {
     setIsolatedLine((prev) => (prev === key ? null : key));
   }, []);
 
-  const goToPrevMonth = useCallback(() => {
-    setSelectedMonthNumber((prev) => {
-      if (prev === 1) {
-        setYear((y) => y - 1);
-        return 12;
-      }
-      return prev - 1;
-    });
-  }, []);
+  // FY is indexed by its April start year, even when viewing January to March.
+  const firstMonth = timeframe === 'FY' ? 4 : 1;
+  const goToPrevMonth = () => {
+    if (selectedMonthNumber === firstMonth) setYear(y => y - 1);
+    setSelectedMonthNumber(selectedMonthNumber === 1 ? 12 : selectedMonthNumber - 1);
+  };
 
-  const goToNextMonth = useCallback(() => {
-    setSelectedMonthNumber((prev) => {
-      if (prev === 12) {
-        setYear((y) => y + 1);
-        return 1;
-      }
-      return prev + 1;
-    });
-  }, []);
+  const goToNextMonth = () => {
+    const next = selectedMonthNumber % 12 + 1;
+    if (next === firstMonth) setYear(y => y + 1);
+    setSelectedMonthNumber(next);
+  };
 
   const drillDownToMonth = useCallback((monthNum: number) => {
     setSelectedMonthNumber(monthNum);
@@ -133,6 +117,7 @@ export function useAnnualTrajectory(initialYear?: number, initialMonth?: number)
     annualData,
     dailyData,
     loading,
-    refresh: reload,
+    dailyYear,
+    refresh,
   };
 }

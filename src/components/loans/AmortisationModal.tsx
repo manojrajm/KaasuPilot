@@ -1,10 +1,12 @@
+import { themedStyles } from '@/hooks/useAppTheme';
+import { MotionSurface, useSheetDrag } from '@/components/ui/Motion';
 import React, { useMemo } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { Loan } from '@/domain/types';
@@ -22,33 +24,36 @@ export function AmortisationModal({
   loan,
   onClose,
 }: AmortisationModalProps) {
+  const styles = useStyles();
   const schedule = useMemo(() => {
     if (!loan) return [];
     return generateAmortisationSchedule(loan);
   }, [loan]);
 
+  const drag = useSheetDrag(onClose);
   if (!visible || !loan) return null;
 
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent
-      onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={styles.modalOverlay}>
-        <Pressable
+      onShow={drag.prepare}
+      onRequestClose={drag.dismiss}>
+      <Pressable onPress={drag.dismiss} style={styles.modalOverlay}>
+        <MotionSurface
           onPress={(e) => e.stopPropagation()}
-          style={styles.sheetContainer}>
+          style={[styles.sheetContainer, drag.dragStyle]}>
           {/* Header */}
-          <View style={styles.headerRow}>
+          <View {...drag.panHandlers} style={styles.headerRow}>
             <View>
-              <Text style={styles.headerTitle}>AMORTISATION SCHEDULE</Text>
+              <Text style={styles.headerTitle}>Repayment schedule</Text>
               <Text style={styles.headerSubtitle}>
                 {loan.name} • {loan.tenureMonths} Months Schedule
               </Text>
             </View>
 
-            <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
+            <Pressable onPress={drag.dismiss} style={styles.closeBtn} hitSlop={10}>
               <Text style={styles.closeBtnText}>✕</Text>
             </Pressable>
           </View>
@@ -56,9 +61,9 @@ export function AmortisationModal({
           {/* Table Header Row */}
           <View style={styles.tableHeader}>
             <Text style={[styles.thText, styles.colNo]}>#</Text>
-            <Text style={[styles.thText, styles.colPrincipal]}>PRINCIPAL</Text>
-            <Text style={[styles.thText, styles.colInterest]}>INTEREST</Text>
-            <Text style={[styles.thText, styles.colBalance]}>BALANCE</Text>
+            <Text style={[styles.thText, styles.colPrincipal]}>Principal</Text>
+            <Text style={[styles.thText, styles.colInterest]}>Interest</Text>
+            <Text style={[styles.thText, styles.colBalance]}>Balance</Text>
           </View>
 
           {/* Schedule List */}
@@ -107,28 +112,31 @@ export function AmortisationModal({
 
           {/* Footer Close */}
           <View style={styles.footerDock}>
-            <Pressable onPress={onClose} style={styles.closeActionBtn}>
-              <Text style={styles.closeActionText}>CLOSE SCHEDULE</Text>
+            <Pressable onPress={drag.dismiss} style={styles.closeActionBtn}>
+              <Text style={styles.closeActionText}>Close</Text>
             </Pressable>
           </View>
-        </Pressable>
+        </MotionSurface>
       </Pressable>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    backgroundColor: palette.bgModalOverlay,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#0D111A',
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 560,
+    backgroundColor: palette.bgSurface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
     height: '82%',
     paddingBottom: 20,
   },
@@ -140,44 +148,44 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: palette.borderHairline,
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: 0.5,
   },
   headerSubtitle: {
     fontSize: 11.5,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     marginTop: 2,
   },
   closeBtn: {
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeBtnText: {
     fontSize: 13,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     fontWeight: '700',
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: palette.borderHairline,
   },
   thText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#65738E',
+    color: palette.textMuted,
     letterSpacing: 0.8,
   },
   tableBody: {
@@ -188,7 +196,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.04)',
+    borderBottomColor: palette.borderHairline,
     alignItems: 'center',
   },
   tableRowPaid: {
@@ -197,13 +205,13 @@ const styles = StyleSheet.create({
   tdText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   tdPaid: {
-    color: '#8E9BB0',
+    color: palette.textSecondary,
   },
   tdInterest: {
-    color: '#FFB800',
+    color: palette.brandPrimary,
   },
   tdBalance: {
     fontWeight: '700',
@@ -226,18 +234,18 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   closeActionBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: palette.bgSubtle,
     paddingVertical: 12,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
   },
   closeActionText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: 0.5,
   },
-});
+}));

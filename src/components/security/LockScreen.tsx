@@ -1,11 +1,12 @@
+import { Text } from '@/components/ui/Typography';
+import { themedStyles, useAppTheme } from '@/hooks/useAppTheme';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
-  interpolate,
   SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -44,6 +45,8 @@ export function LockScreen({
   onSuccess,
   onCancel,
 }: LockScreenProps) {
+  const styles = useStyles();
+  const { palette } = useAppTheme();
   const insets = useSafeAreaInsets();
   const hasBiometric = biometricKind !== 'none' && mode !== 'setup';
 
@@ -77,32 +80,26 @@ export function LockScreen({
 
   // Fade in on screen appearance
   useEffect(() => {
-    containerOpacity.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.quad) });
+    containerOpacity.set(withTiming(1, { duration: 240, easing: Easing.out(Easing.quad) }));
   }, [containerOpacity]);
 
   const fail = useCallback(
     (text: string) => {
       haptic('error');
       setMessage(text);
-      error.value = withSequence(withTiming(1, { duration: 80 }), withTiming(0, { duration: 380 }));
-      shake.value = withSequence(
+      error.set(withSequence(withTiming(1, { duration: 80 }), withTiming(0, { duration: 380 })));
+      shake.set(withSequence(
         withTiming(-12, { duration: 40 }),
         withTiming(12, { duration: 60 }),
         withTiming(-8, { duration: 50 }),
         withTiming(8, { duration: 50 }),
         withTiming(-3, { duration: 40 }),
         withTiming(0, { duration: 40 })
-      );
+      ));
     },
     [haptic, error, shake]
   );
 
-  /**
-   * Minimalist Professional Unlock Transition:
-   * 1. Gentle Green Checkmark Spring (120ms)
-   * 2. Smooth Alpha Dissolve & Lift (240ms) - Zero center lines, zero splitting panels!
-   * 3. Instant Native Responsiveness in 260ms (Was 820ms!)
-   */
   const succeed = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
@@ -111,26 +108,26 @@ export function LockScreen({
     setMessage(null);
 
     // 1. Success badge checkmark spring
-    success.value = withTiming(1, { duration: 180 });
-    check.value = withSpring(1, { damping: 14, stiffness: 220 });
+    success.set(withTiming(1, { duration: 180 }));
+    check.set(withSpring(1, { damping: 14, stiffness: 220 }));
 
     // 2. Coordinate with LockProvider dashboard reveal
     if (unlockProgress) {
-      unlockProgress.value = withTiming(1, {
+      unlockProgress.set(withTiming(1, {
         duration: 240,
         easing: Easing.bezier(0.25, 0.1, 0.25, 1),
-      });
+      }));
     }
 
     // 3. Smooth Alpha Dissolve & subtle scale lift
-    containerOpacity.value = withTiming(0, {
+    containerOpacity.set(withTiming(0, {
       duration: 240,
       easing: Easing.bezier(0.25, 0.1, 0.25, 1),
-    });
-    containerScale.value = withTiming(1.02, {
+    }));
+    containerScale.set(withTiming(1.02, {
       duration: 240,
       easing: Easing.out(Easing.quad),
-    });
+    }));
 
     // 4. Complete transition in 260ms
     setTimeout(onSuccess, 260);
@@ -243,7 +240,7 @@ export function LockScreen({
       pointerEvents={unlocked ? 'none' : 'auto'}>
       {/* Clean Unified Minimalist Dark Background (Zero Center Seam / Zero Lines) */}
       <LinearGradient
-        colors={['#07090E', '#0B1019', '#07090E']}
+        colors={[palette.bgCanvas, palette.bgSurface, palette.bgCanvas]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -268,7 +265,7 @@ export function LockScreen({
               />
             </View>
           </View>
-          <Text style={styles.appNameText}>K A S U P I L O T</Text>
+          <Text style={styles.appNameText}>KasuPilot</Text>
           <Text style={styles.title}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
@@ -336,9 +333,9 @@ export function LockScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   unifiedCanvas: {
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     zIndex: 9999,
   },
   content: {
@@ -360,12 +357,12 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 22,
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 240, 255, 0.35)',
+    borderColor: palette.brandBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#00F0FF',
+    shadowColor: palette.brandPrimary,
     shadowOpacity: 0.35,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 4 },
@@ -378,20 +375,20 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   appNameText: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 15,
     fontWeight: '900',
     letterSpacing: 4,
     marginBottom: 2,
   },
   title: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 22,
     fontWeight: '700',
     textAlign: 'center',
   },
   subtitle: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 13.5,
     textAlign: 'center',
     maxWidth: 290,
@@ -405,10 +402,10 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#00E676',
+    backgroundColor: palette.incomePositive,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#00E676',
+    shadowColor: palette.incomePositive,
     shadowOpacity: 0.85,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 0 },
@@ -419,7 +416,7 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   checkText: {
-    color: '#07090E',
+    color: palette.bgCanvas,
     fontSize: 28,
     fontWeight: '900',
   },
@@ -428,13 +425,13 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   message: {
-    color: '#FF6B61',
+    color: palette.alertCrimson,
     fontSize: 14,
     textAlign: 'center',
     minHeight: 20,
   },
   messageSuccess: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   footerRow: {
     flexDirection: 'row',
@@ -445,11 +442,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   linkText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 15,
     fontWeight: '700',
   },
   cancelText: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
   },
-});
+}));

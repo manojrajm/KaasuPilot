@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { StyleSheet, View } from 'react-native';
 import { Lightbulb } from 'lucide-react-native';
 
 import { LoanHealthBreakdown } from '@/domain/loans/loanHealth';

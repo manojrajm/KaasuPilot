@@ -1,10 +1,10 @@
+import { TabPage, useStage } from '@/components/ui/Presentation';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
-  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -34,7 +34,9 @@ export default function TransactionsScreen() {
   const { palette } = useAppTheme();
   const { byId: accountsById } = useAccounts();
   const { expenseCategories, incomeCategories, allCategories } = useCategories();
+  const stage = useStage();
   const [showAddModal, setShowAddModal] = useState(false);
+  const [originY, setOriginY] = useState<number>();
   const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null);
   const [activityTab, setActivityTab] = useState<'list' | 'calendar'>('list');
 
@@ -42,24 +44,6 @@ export default function TransactionsScreen() {
     computeFilterRange('this_month')
   );
   const [donutMode, setDonutMode] = useState<'debit' | 'credit'>('debit');
-
-  const [fadeAnim] = useState(() => new Animated.Value(0));
-  const [slideAnim] = useState(() => new Animated.Value(12));
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [fadeAnim, slideAnim]);
 
   const {
     transactions,
@@ -168,7 +152,7 @@ export default function TransactionsScreen() {
   };
 
   return (
-    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
+    <TabPage index={1} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
       <AddTransactionModal
         visible={showAddModal}
         onClose={() => setShowAddModal(false)}
@@ -184,6 +168,7 @@ export default function TransactionsScreen() {
 
       <TransactionDetailModal
         visible={selectedDetailTx !== null}
+        originY={originY}
         transaction={selectedDetailTx}
         onClose={() => setSelectedDetailTx(null)}
         onDelete={(id) => {
@@ -205,17 +190,10 @@ export default function TransactionsScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={true}
         bounces={true}>
-        <Animated.View
-          style={[
-            styles.contentWrapper,
-            {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }],
-            },
-          ]}>
+        <View style={styles.contentWrapper}>
           {/* Header */}
           <View style={styles.headerBar}>
-            <View style={{ gap: 2 }}>
+            <View style={{ gap: 2, flex: 1 }}>
               <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
                 Activity
               </Text>
@@ -225,14 +203,14 @@ export default function TransactionsScreen() {
             </View>
 
             <Pressable
-              onPress={() => setShowAddModal(true)}
+              onPress={(event) => { stage.remember(event); setShowAddModal(true); }}
               style={({ pressed }) => [
                 styles.addBtn,
                 { backgroundColor: palette.brandPrimary },
                 pressed && styles.pressed,
               ]}>
-              <Plus color="#FFFFFF" size={16} strokeWidth={2.4} />
-              <Text style={styles.addBtnText}>Add</Text>
+              <Plus color={palette.textInverse} size={16} strokeWidth={2.4} />
+              <Text style={[styles.addBtnText, { color: palette.textInverse }]}>Add</Text>
             </Pressable>
           </View>
 
@@ -486,7 +464,7 @@ export default function TransactionsScreen() {
                 No entries match your search or selected dates ({dateFilter.scopeLabel}).
               </Text>
               <Pressable
-                onPress={() => setShowAddModal(true)}
+                onPress={(event) => { stage.remember(event); setShowAddModal(true); }}
                 style={[styles.emptyAddBtn, { backgroundColor: palette.brandPrimary }]}>
                 <Text style={styles.emptyAddBtnText}>Add transaction</Text>
               </Pressable>
@@ -498,15 +476,18 @@ export default function TransactionsScreen() {
                 dateTitle={group.dateTitle}
                 transactions={group.items}
                 accountsById={accountsById}
-                onPressTransaction={(tx) => setSelectedDetailTx(tx)}
+                onPressTransaction={(tx, y) => {
+                  setOriginY(y);
+                  setSelectedDetailTx(tx);
+                }}
               />
             ))
           )}
             </>
           )}
-        </Animated.View>
+        </View>
       </ScrollView>
-    </View>
+    </TabPage>
   );
 }
 
@@ -524,7 +505,7 @@ const styles = StyleSheet.create({
   contentWrapper: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: 14,
+    gap: 16,
   },
   headerBar: {
     flexDirection: 'row',
@@ -533,7 +514,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 28,
+    lineHeight: 38,
     fontWeight: '700',
     letterSpacing: -0.5,
   },

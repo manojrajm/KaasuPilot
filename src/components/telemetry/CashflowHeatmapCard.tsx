@@ -1,10 +1,12 @@
+import { usePageTurn } from '@/components/ui/Motion';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import React, { useMemo } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   ActivityIndicator,
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -19,6 +21,8 @@ import { useCategories } from '@/hooks/useCategories';
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function CashflowHeatmapCard() {
+  const page = usePageTurn();
+  const reduced = useReducedMotion();
   const { palette } = useAppTheme();
   const { byId: categoriesById } = useCategories();
   const {
@@ -122,13 +126,13 @@ export function CashflowHeatmapCard() {
 
       {/* 2. Month Switcher */}
       <View style={[styles.monthBar, { backgroundColor: palette.bgSubtle }]}>
-        <Pressable onPress={goToPrevMonth} style={styles.navBtn} hitSlop={8}>
+        <Pressable onPress={() => { page.turn(-1); goToPrevMonth(); }} style={styles.navBtn} hitSlop={8}>
           <ChevronLeft color={palette.textPrimary} size={16} strokeWidth={2} />
         </Pressable>
         <Text style={[styles.monthLabel, { color: palette.textPrimary }]}>
           {heatmap.monthLabel}
         </Text>
-        <Pressable onPress={goToNextMonth} style={styles.navBtn} hitSlop={8}>
+        <Pressable onPress={() => { page.turn(1); goToNextMonth(); }} style={styles.navBtn} hitSlop={8}>
           <ChevronRight color={palette.textPrimary} size={16} strokeWidth={2} />
         </Pressable>
       </View>
@@ -139,7 +143,7 @@ export function CashflowHeatmapCard() {
           <ActivityIndicator size="small" color={palette.brandPrimary} />
         </View>
       ) : (
-        <View style={styles.calendarGrid}>
+        <Animated.View style={[styles.calendarGrid, page.style]}>
           {/* Weekday Headers */}
           <View style={styles.weekRow}>
             {WEEKDAYS.map((wd) => (
@@ -177,6 +181,7 @@ export function CashflowHeatmapCard() {
                           : 'transparent',
                       },
                       isSelected && styles.dayCellSelected,
+                      isSelected && !reduced && { transform: [{ translateY: -2 }] },
                       pressed && styles.pressed,
                     ]}>
                     <Text
@@ -210,7 +215,7 @@ export function CashflowHeatmapCard() {
               })}
             </View>
           ))}
-        </View>
+        </Animated.View>
       )}
 
       {/* 4. Intensity Legend */}

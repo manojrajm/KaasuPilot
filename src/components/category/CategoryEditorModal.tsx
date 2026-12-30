@@ -1,4 +1,6 @@
+import { themedStyles } from '@/hooks/useAppTheme';
 import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -6,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -91,6 +92,7 @@ function CategoryEditorContent({
   onClose: () => void;
   onSave: CategoryEditorModalProps['onSave'];
 }) {
+  const styles = useStyles();
   const initialPalette = category
     ? PRESET_PALETTES.find(
         (p) => p.color.toLowerCase() === category.color.toLowerCase()
@@ -165,7 +167,7 @@ function CategoryEditorContent({
         <View style={styles.headerRow}>
           <View>
             <Text style={styles.headerTitle}>
-              {category ? 'EDIT CATEGORY' : 'NEW CUSTOM CATEGORY'}
+              {category ? 'EDIT CATEGORY' : 'New custom category'}
             </Text>
             <Text style={styles.headerSub}>
               Customize icons, gradients & telemetry tags
@@ -244,9 +246,9 @@ function CategoryEditorContent({
             </View>
           ) : null}
 
-          {/* FIELD 1: CATEGORY NAME */}
+          {/* FIELD 1: Category name */}
           <View style={styles.sectionBlock}>
-            <Text style={styles.sectionLabel}>CATEGORY NAME</Text>
+            <Text style={styles.sectionLabel}>Category name</Text>
             <TextInput
               value={name}
               onChangeText={(val) => {
@@ -262,7 +264,7 @@ function CategoryEditorContent({
 
           {/* FIELD 2: TYPE SELECTOR (EXPENSE / INCOME) */}
           <View style={styles.sectionBlock}>
-            <Text style={styles.sectionLabel}>STREAM TYPE</Text>
+            <Text style={styles.sectionLabel}>Transaction type</Text>
             <View style={styles.typeSegmentRow}>
               <Pressable
                 onPress={() => setCategoryType('expense')}
@@ -330,7 +332,7 @@ function CategoryEditorContent({
           {/* FIELD 4: CURATED EMOJI PICKER */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionLabelRow}>
-              <Text style={styles.sectionLabel}>GLYPH ICON (EMOJI)</Text>
+              <Text style={styles.sectionLabel}>Icon</Text>
               <View style={styles.customEmojiInputRow}>
                 <Text style={styles.customEmojiHint}>Custom:</Text>
                 <TextInput
@@ -391,10 +393,10 @@ function CategoryEditorContent({
             </View>
           </View>
 
-          {/* FIELD 5: TAX PLANNING TAG (OPTIONAL) */}
+          {/* FIELD 5: Tax tag (OPTIONAL) */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionLabelRow}>
-              <Text style={styles.sectionLabel}>TAX PLANNING TAG</Text>
+              <Text style={styles.sectionLabel}>Tax tag</Text>
               <Text style={styles.sectionHint}>
                 Optional Indian IT Act exemption
               </Text>
@@ -430,7 +432,7 @@ function CategoryEditorContent({
               onPress={onClose}
               disabled={isSubmitting}
               style={styles.cancelBtn}>
-              <Text style={styles.cancelBtnText}>CANCEL</Text>
+              <Text style={styles.cancelBtnText}>Cancel</Text>
             </Pressable>
 
             <Pressable
@@ -445,7 +447,7 @@ function CategoryEditorContent({
                   ? 'SAVING...'
                   : category
                   ? 'UPDATE CATEGORY'
-                  : 'SAVE CATEGORY'}
+                  : 'Save category'}
               </Text>
             </Pressable>
           </View>
@@ -481,23 +483,26 @@ export function CategoryEditorModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(5, 7, 12, 0.78)',
+    backgroundColor: palette.brandSoft,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#0E131F',
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 560,
+    backgroundColor: palette.bgSurface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
     maxHeight: '90%',
     paddingBottom: Platform.OS === 'ios' ? 34 : 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.5,
+    shadowOpacity: 0.1,
     shadowRadius: 16,
     elevation: 20,
   },
@@ -505,7 +510,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: palette.bgSubtle,
     alignSelf: 'center',
     marginTop: 10,
     marginBottom: 8,
@@ -517,29 +522,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: palette.borderHairline,
   },
   headerTitle: {
-    fontSize: 15,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 1.2,
+    color: palette.textPrimary,
+    letterSpacing: 0.2,
   },
   headerSub: {
     fontSize: 12,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     marginTop: 2,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeBtnText: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -550,12 +555,12 @@ const styles = StyleSheet.create({
   previewHero: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#12192A',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1.5,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.1,
     shadowRadius: 12,
     elevation: 6,
     position: 'relative',
@@ -577,7 +582,7 @@ const styles = StyleSheet.create({
   previewNameText: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: 0.4,
   },
   previewTagRow: {
@@ -591,13 +596,13 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   typeBadgeExpense: {
-    backgroundColor: 'rgba(255, 94, 58, 0.16)',
-    borderColor: '#FF5E3A',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.alertCrimson,
     borderWidth: 1,
   },
   typeBadgeIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.16)',
-    borderColor: '#00E676',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
     borderWidth: 1,
   },
   typeBadgeText: {
@@ -606,33 +611,33 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   typeBadgeTextExpense: {
-    color: '#FF7A59',
+    color: palette.alertCrimson,
   },
   typeBadgeTextIncome: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   taxBadge: {
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    borderColor: '#00F0FF',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
     borderWidth: 1,
   },
   taxBadgeText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 10,
     fontWeight: '700',
   },
   errorBanner: {
-    backgroundColor: 'rgba(255, 45, 85, 0.16)',
-    borderColor: '#FF2D55',
+    backgroundColor: palette.alertSoft,
+    borderColor: palette.alertCrimson,
     borderWidth: 1,
     borderRadius: 12,
     padding: 10,
   },
   errorText: {
-    color: '#FF647C',
+    color: palette.alertCrimson,
     fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
@@ -646,29 +651,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionLabel: {
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 1.1,
+    color: palette.textSecondary,
+    letterSpacing: 0.2,
   },
   sectionHint: {
     fontSize: 11,
-    color: '#65738E',
+    color: palette.textMuted,
   },
   textInput: {
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    borderColor: palette.borderHairline,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 15,
     fontWeight: '600',
   },
   typeSegmentRow: {
     flexDirection: 'row',
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 14,
     padding: 4,
     gap: 6,
@@ -680,25 +685,25 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   typeSegmentBtnActiveExpense: {
-    backgroundColor: 'rgba(255, 149, 0, 0.2)',
-    borderColor: '#FF9500',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
     borderWidth: 1,
   },
   typeSegmentBtnActiveIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.2)',
-    borderColor: '#00E676',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
     borderWidth: 1,
   },
   typeSegmentText: {
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     fontSize: 13,
     fontWeight: '700',
   },
   typeSegmentTextActiveExpense: {
-    color: '#FFA826',
+    color: palette.brandPrimary,
   },
   typeSegmentTextActiveIncome: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   paletteScroll: {
     flexDirection: 'row',
@@ -715,15 +720,15 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   paletteSwatchSelected: {
-    borderColor: '#FFFFFF',
+    borderColor: palette.textPrimary,
     transform: [{ scale: 1.1 }],
     shadowColor: '#FFF',
-    shadowOpacity: 0.5,
+    shadowOpacity: 0.1,
     shadowRadius: 6,
     elevation: 4,
   },
   swatchCheck: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontWeight: '900',
     fontSize: 14,
   },
@@ -734,18 +739,18 @@ const styles = StyleSheet.create({
   },
   customEmojiHint: {
     fontSize: 11,
-    color: '#65738E',
+    color: palette.textMuted,
   },
   customEmojiInput: {
     width: 32,
     height: 28,
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 6,
     textAlign: 'center',
     fontSize: 15,
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
   },
   emojiTabsScroll: {
     flexDirection: 'row',
@@ -756,26 +761,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
   },
   emojiTabBtnActive: {
-    backgroundColor: 'rgba(0, 240, 255, 0.15)',
-    borderColor: '#00F0FF',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
     borderWidth: 1,
   },
   emojiTabText: {
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     fontSize: 11,
     fontWeight: '700',
   },
   emojiTabTextActive: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
   },
   emojiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     padding: 10,
     borderRadius: 14,
     justifyContent: 'flex-start',
@@ -788,7 +793,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
-    backgroundColor: '#1A233A',
+    backgroundColor: palette.bgSubtle,
   },
   emojiGridText: {
     fontSize: 22,
@@ -802,21 +807,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
   },
   taxPillSelected: {
-    backgroundColor: 'rgba(0, 240, 255, 0.15)',
-    borderColor: '#00F0FF',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   taxPillText: {
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     fontSize: 12,
     fontWeight: '700',
   },
   taxPillTextSelected: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
   },
   actionRow: {
     flexDirection: 'row',
@@ -827,14 +832,14 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     borderRadius: 14,
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
   },
   cancelBtnText: {
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.8,
@@ -847,14 +852,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 6,
   },
   saveBtnText: {
-    color: '#07090E',
+    color: palette.textInverse,
     fontSize: 13,
     fontWeight: '900',
-    letterSpacing: 1.1,
+    letterSpacing: 0.2,
   },
-});
+}));

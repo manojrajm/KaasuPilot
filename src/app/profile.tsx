@@ -1,13 +1,14 @@
+import { TabPage } from '@/components/ui/Presentation';
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Alert,
-  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -93,23 +94,10 @@ export default function ProfileScreen() {
     title: '',
   });
 
-  const [fadeAnim] = useState(() => new Animated.Value(0));
-  const [slideAnim] = useState(() => new Animated.Value(12));
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [fadeAnim, slideAnim]);
+  const cardOffset = useSharedValue(0);
+  const scrollCards = useAnimatedScrollHandler((event) => {
+    cardOffset.value = event.contentOffset.x;
+  });
 
   const handlePressAvatar = () => {
     Alert.alert('Profile photo', 'Choose how to update your photo', [
@@ -144,7 +132,7 @@ export default function ProfileScreen() {
   const activeThemePref: ThemePreference = experience.themeMode ?? 'system';
 
   return (
-    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
+    <TabPage index={3} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
@@ -157,14 +145,7 @@ export default function ProfileScreen() {
         nestedScrollEnabled={true}
         showsVerticalScrollIndicator={true}
         bounces={true}>
-        <Animated.View
-          style={[
-            styles.contentWrapper,
-            {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }],
-            },
-          ]}>
+        <View style={styles.contentWrapper}>
           {/* 1. Header */}
           <View style={styles.headerBar}>
             <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
@@ -208,18 +189,21 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
 
-            <ScrollView
+            <Animated.ScrollView
+              onScroll={scrollCards}
+              scrollEventThrottle={16}
+              directionalLockEnabled
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.horizontalCardsScroll}>
-              {cards.map((c) => (
-                <View key={c.id} style={styles.cardWrapper}>
+              {cards.map((c, index) => (
+                <DeckCard key={c.id} offset={cardOffset} index={index}>
                   <BankCard
                     {...cardPropsFromAccount(c)}
                     width={272}
                     onPress={() => router.push({ pathname: '/cards/[id]', params: { id: c.id } })}
                   />
-                </View>
+                </DeckCard>
               ))}
 
               <Pressable
@@ -239,7 +223,7 @@ export default function ProfileScreen() {
                   Debit or Credit
                 </Text>
               </Pressable>
-            </ScrollView>
+            </Animated.ScrollView>
           </View>
 
           {/* 4. Salary & Cycle */}
@@ -417,7 +401,7 @@ export default function ProfileScreen() {
                       3D visual effects
                     </Text>
                     <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
-                      Interactive particle graphics
+                      Card tilt, lighting and depth
                     </Text>
                   </View>
                 </View>
@@ -463,7 +447,7 @@ export default function ProfileScreen() {
               Stored privately on your device
             </Text>
           </View>
-        </Animated.View>
+        </View>
       </ScrollView>
 
       <EditProfileModal
@@ -528,7 +512,36 @@ export default function ProfileScreen() {
         visible={showShareModal}
         onClose={() => setShowShareModal(false)}
       />
-    </View>
+    </TabPage>
+  );
+}
+
+function DeckCard({ offset, index, children }: React.PropsWithChildren<{
+  offset: SharedValue<number>;
+  index: number;
+}>) {
+  const { experience } = useAppTheme();
+  const reduceMotion = useReducedMotion();
+  const reduced = reduceMotion || !experience.threeVaultEnabled;
+  const depth = useAnimatedStyle(() => {
+    const distance = reduced ? 0 : Math.max(-1, Math.min(1, index - offset.value / 284));
+    return {
+      transform: [
+        { perspective: 900 },
+        { rotateY: -distance * 7 + 'deg' },
+        { scale: 1 - Math.abs(distance) * 0.07 },
+      ],
+    };
+  });
+  const light = useAnimatedStyle(() => ({
+    opacity: reduced ? 0 : Math.min(0.14, Math.abs(index - offset.value / 284) * 0.14),
+    transform: [{ translateX: (offset.value - index * 284) * 0.6 }, { rotateZ: '18deg' }],
+  }));
+  return (
+    <Animated.View style={[styles.cardWrapper, depth]}>
+      {children}
+      <Animated.View pointerEvents="none" style={[styles.reflection, light]} />
+    </Animated.View>
   );
 }
 
@@ -555,7 +568,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 28,
+    lineHeight: 38,
     fontWeight: '700',
     letterSpacing: -0.5,
   },
@@ -597,6 +611,10 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     gap: 12,
     alignItems: 'center',
+  },
+  reflection: {
+    position: 'absolute', left: '40%', top: '-30%', bottom: '-30%',
+    width: '18%', backgroundColor: '#D8EBFF',
   },
   cardWrapper: {
     borderRadius: 14,

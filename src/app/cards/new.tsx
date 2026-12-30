@@ -1,5 +1,7 @@
+import { themedStyles } from '@/hooks/useAppTheme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   ActivityIndicator,
   Alert,
@@ -8,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -42,6 +43,7 @@ const NETWORK_OPTIONS: ChipOption<CardNetwork>[] = [
 ];
 
 export default function NewCardScreen() {
+  const styles = useStyles();
   useSecureScreen('card-form');
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -290,7 +292,7 @@ export default function NewCardScreen() {
             <Pressable onPress={() => router.back()} hitSlop={10}>
               <Text style={styles.backBtn}>‹ Back</Text>
             </Pressable>
-            <Text style={styles.headerTitle}>{isEdit ? 'EDIT CARD' : 'ADD CARD'}</Text>
+            <Text style={styles.headerTitle}>{isEdit ? 'EDIT CARD' : 'Add card'}</Text>
             <View style={{ width: 44 }} />
           </View>
 
@@ -317,7 +319,7 @@ export default function NewCardScreen() {
           <View style={[styles.formContainer, { width: cardWidth }]}>
             {/* Bank Selection */}
             <ChipGroup
-              label="SELECT ISSUING BANK"
+              label="Select issuing bank"
               options={bankOptions}
               selected={bankCode}
               onSelect={(val) => setBankCode(val)}
@@ -325,7 +327,7 @@ export default function NewCardScreen() {
 
             {bankCode === 'other' ? (
               <Field
-                label="CUSTOM BANK NAME"
+                label="Custom bank name"
                 value={customBankName}
                 onChangeText={setCustomBankName}
                 placeholder="e.g. Kotak Mahindra Bank"
@@ -336,7 +338,7 @@ export default function NewCardScreen() {
 
             {/* Card Kind */}
             <ChipGroup
-              label="CARD TYPE"
+              label="Card type"
               options={kindOptions}
               selected={kind}
               onSelect={(val) => setKind(val)}
@@ -344,7 +346,7 @@ export default function NewCardScreen() {
 
             {/* Card Number */}
             <Field
-              label="CARD NUMBER"
+              label="Card number"
               value={formatCardNumber(rawNumber, activeNetwork)}
               onChangeText={handleNumberChange}
               placeholder="0000 0000 0000 0000"
@@ -360,7 +362,7 @@ export default function NewCardScreen() {
               rightElement={
                 isNumberComplete ? (
                   <Text style={[styles.validBadge, isLuhnValid ? styles.badgeSuccess : styles.badgeDanger]}>
-                    {isLuhnValid ? 'VALID' : 'INVALID'}
+                    {isLuhnValid ? 'VALID' : 'Invalid'}
                   </Text>
                 ) : null
               }
@@ -368,7 +370,7 @@ export default function NewCardScreen() {
 
             {/* Network Override */}
             <ChipGroup
-              label="PAYMENT NETWORK"
+              label="Payment network"
               options={NETWORK_OPTIONS}
               selected={activeNetwork}
               onSelect={(net) => setManualNetwork(net)}
@@ -376,7 +378,7 @@ export default function NewCardScreen() {
 
             {/* Name on Card */}
             <Field
-              label="CARDHOLDER NAME"
+              label="Cardholder name"
               value={holderName}
               onChangeText={(text) => {
                 setHolderName(text.toUpperCase());
@@ -390,7 +392,7 @@ export default function NewCardScreen() {
             {/* Expiry & CVV Row */}
             <View style={styles.row}>
               <Field
-                label="EXPIRY"
+                label="Expiry"
                 value={expiry}
                 onChangeText={handleExpiryChange}
                 placeholder="MM/YY"
@@ -400,7 +402,7 @@ export default function NewCardScreen() {
                 style={{ flex: 1 }}
               />
               <Field
-                label="CVV / CVC"
+                label="Cvv / cvc"
                 value={cvv}
                 onChangeText={(text) => {
                   const maxCvv = activeNetwork === 'amex' ? 4 : 3;
@@ -419,7 +421,7 @@ export default function NewCardScreen() {
             {/* Balance / Limits */}
             {kind === 'debit' ? (
               <Field
-                label="CURRENT ACCOUNT BALANCE"
+                label="Current account balance"
                 value={amountRupees}
                 onChangeText={(text) => {
                   setAmountRupees(text);
@@ -434,7 +436,7 @@ export default function NewCardScreen() {
             ) : (
               <>
                 <Field
-                  label="CURRENT OUTSTANDING (DEBT)"
+                  label="Outstanding amount (DEBT)"
                   value={amountRupees}
                   onChangeText={(text) => {
                     setAmountRupees(text);
@@ -447,7 +449,7 @@ export default function NewCardScreen() {
                   error={errors.amount}
                 />
                 <Field
-                  label="TOTAL CREDIT LIMIT"
+                  label="Total credit limit"
                   value={creditLimitRupees}
                   onChangeText={(text) => {
                     setCreditLimitRupees(text);
@@ -472,7 +474,7 @@ export default function NewCardScreen() {
 
             {/* Action Button */}
             <PrimaryButton
-              label={isEdit ? 'SAVE CHANGES' : 'SECURE & SAVE CARD'}
+              label={isEdit ? 'SAVE CHANGES' : 'Save card'}
               tone="accent"
               loading={submitting}
               onPress={handleSave}
@@ -485,38 +487,38 @@ export default function NewCardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#07090E' },
+const useStyles = themedStyles((palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.bgCanvas },
   center: { justifyContent: 'center', alignItems: 'center', gap: 16 },
-  loadingText: { color: '#8A96AD', fontSize: 14, fontWeight: '600' },
+  loadingText: { color: palette.textSecondary, fontSize: 14, fontWeight: '600' },
   scrollContent: { alignItems: 'center', gap: Spacing.four, paddingHorizontal: Spacing.four },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backBtn: { color: '#00F0FF', fontSize: 15, fontWeight: '700' },
-  headerTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', letterSpacing: 2 },
+  backBtn: { color: palette.brandPrimary, fontSize: 15, fontWeight: '700' },
+  headerTitle: { color: palette.textPrimary, fontSize: 16, fontWeight: '800', letterSpacing: 0.2 },
   previewContainer: { alignItems: 'center', gap: 8 },
-  previewCaption: { color: '#65738E', fontSize: 11, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
+  previewCaption: { color: palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.2, textTransform: 'uppercase' },
   formContainer: {
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: palette.brandBorder,
     padding: Spacing.four,
     gap: Spacing.four,
   },
   row: { flexDirection: 'row', gap: Spacing.three },
   validBadge: { fontSize: 10, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  badgeSuccess: { backgroundColor: 'rgba(0,230,118,0.18)', color: '#00E676' },
-  badgeDanger: { backgroundColor: 'rgba(255,107,97,0.18)', color: '#FF6B61' },
+  badgeSuccess: { backgroundColor: palette.brandSoft, color: palette.incomePositive },
+  badgeDanger: { backgroundColor: palette.brandSoft, color: palette.alertCrimson },
   vaultNotice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(0,240,255,0.05)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(0,240,255,0.2)',
+    borderColor: palette.brandBorder,
     borderRadius: 12,
     padding: Spacing.three,
   },
   vaultIcon: { fontSize: 16 },
-  vaultText: { flex: 1, color: '#8A96AD', fontSize: 11, lineHeight: 16 },
-});
+  vaultText: { flex: 1, color: palette.textSecondary, fontSize: 11, lineHeight: 16 },
+}));

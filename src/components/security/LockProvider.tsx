@@ -1,5 +1,5 @@
 import * as ScreenCapture from 'expo-screen-capture';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   interpolate,
@@ -64,13 +64,15 @@ export function LockProvider({
   const backgroundedAt = useRef<number | null>(null);
   const promptCounter = useRef(0);
   const securityRef = useRef(security);
-  securityRef.current = security;
+  useLayoutEffect(() => {
+    securityRef.current = security;
+  }, [security]);
 
   const unlockProgress = useSharedValue(1);
 
   useEffect(() => {
     if (prompt && !deferPrompt) {
-      unlockProgress.value = 0;
+      unlockProgress.set(0);
     }
   }, [prompt, deferPrompt, unlockProgress]);
 
@@ -214,7 +216,7 @@ export function LockProvider({
       return null;
     });
     if (!ok) {
-      unlockProgress.value = 0;
+      unlockProgress.set(0);
     }
   }, [unlockProgress]);
 

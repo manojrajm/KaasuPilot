@@ -1,9 +1,11 @@
+import { useStage } from '@/components/ui/Presentation';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { MotionButton } from '@/components/ui/Motion';
 import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Platform,
-  Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -20,7 +22,8 @@ export function FloatingNavBar() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const pathname = usePathname();
-  const { palette } = useAppTheme();
+  const stage = useStage();
+  const { palette, experience } = useAppTheme();
   const [showAddModal, setShowAddModal] = useState(false);
 
   const isHome = pathname === '/' || pathname === '' || pathname === '/index';
@@ -31,8 +34,14 @@ export function FloatingNavBar() {
   const activeColor = palette.brandPrimary;
   const inactiveColor = palette.textSecondary;
 
+  const selected = isHome ? 0 : isTxns ? 1 : isLoans ? 3 : isProfile ? 4 : -1;
+  const indicator = useAnimatedStyle(() => ({
+    opacity: selected < 0 ? 0 : 1,
+    left: withTiming(Math.max(0, selected) * 20 + '%', { duration: 180 }),
+  }));
+
   const navigateTo = (path: string) => {
-    if (Platform.OS !== 'web') {
+    if (experience.hapticsEnabled && Platform.OS !== 'web') {
       Haptics.selectionAsync().catch(() => {});
     }
     if (path === '/' && isHome) return;
@@ -77,15 +86,15 @@ export function FloatingNavBar() {
           },
         ]}>
         <View style={styles.tabsRow}>
+          <Animated.View pointerEvents="none" style={[styles.indicator, indicator]}>
+            <View style={[styles.selectionLine, { backgroundColor: palette.brandPrimary }]} />
+          </Animated.View>
           {/* Home */}
-          <Pressable
+          <MotionButton
             onPress={() => navigateTo('/')}
-            style={({ pressed }) => [styles.tabItem, pressed && styles.pressed]}>
+            style={styles.tabItem}>
             <View
-              style={[
-                styles.iconPill,
-                isHome && { backgroundColor: palette.brandSoft },
-              ]}>
+              style={styles.iconPill}>
               <HomeIcon
                 color={isHome ? activeColor : inactiveColor}
                 size={20}
@@ -100,17 +109,14 @@ export function FloatingNavBar() {
               ]}>
               Home
             </Text>
-          </Pressable>
+          </MotionButton>
 
           {/* Activity / Transactions */}
-          <Pressable
+          <MotionButton
             onPress={() => navigateTo('/transactions')}
-            style={({ pressed }) => [styles.tabItem, pressed && styles.pressed]}>
+            style={styles.tabItem}>
             <View
-              style={[
-                styles.iconPill,
-                isTxns && { backgroundColor: palette.brandSoft },
-              ]}>
+              style={styles.iconPill}>
               <TxnsIcon
                 color={isTxns ? activeColor : inactiveColor}
                 size={20}
@@ -125,17 +131,18 @@ export function FloatingNavBar() {
               ]}>
               Activity
             </Text>
-          </Pressable>
+          </MotionButton>
 
           {/* Center Primary Add Action */}
-          <Pressable
-            onPress={() => {
-              if (Platform.OS !== 'web') {
+          <MotionButton
+            onPress={(event) => {
+              stage.remember(event);
+              if (experience.hapticsEnabled && Platform.OS !== 'web') {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
               }
               setShowAddModal(true);
             }}
-            style={({ pressed }) => [styles.centerAddWrap, pressed && styles.pressed]}
+            style={styles.centerAddWrap}
             accessibilityLabel="Add transaction">
             <View
               style={[
@@ -144,17 +151,14 @@ export function FloatingNavBar() {
               ]}>
               <AddPlusIcon color={palette.textInverse} size={22} />
             </View>
-          </Pressable>
+          </MotionButton>
 
           {/* Loans */}
-          <Pressable
+          <MotionButton
             onPress={() => navigateTo('/loans')}
-            style={({ pressed }) => [styles.tabItem, pressed && styles.pressed]}>
+            style={styles.tabItem}>
             <View
-              style={[
-                styles.iconPill,
-                isLoans && { backgroundColor: palette.brandSoft },
-              ]}>
+              style={styles.iconPill}>
               <SummaryIcon
                 color={isLoans ? activeColor : inactiveColor}
                 size={20}
@@ -169,17 +173,14 @@ export function FloatingNavBar() {
               ]}>
               Loans
             </Text>
-          </Pressable>
+          </MotionButton>
 
           {/* Profile */}
-          <Pressable
+          <MotionButton
             onPress={() => navigateTo('/profile')}
-            style={({ pressed }) => [styles.tabItem, pressed && styles.pressed]}>
+            style={styles.tabItem}>
             <View
-              style={[
-                styles.iconPill,
-                isProfile && { backgroundColor: palette.brandSoft },
-              ]}>
+              style={styles.iconPill}>
               <MoreIcon
                 color={isProfile ? activeColor : inactiveColor}
                 size={20}
@@ -194,7 +195,7 @@ export function FloatingNavBar() {
               ]}>
               Profile
             </Text>
-          </Pressable>
+          </MotionButton>
         </View>
       </View>
     </>
@@ -216,22 +217,29 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   tabsRow: {
-    height: 60,
+    height: 68,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingHorizontal: 8,
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',
   },
+  indicator: {
+    position: 'absolute',
+    width: '20%',
+    top: 4,
+    alignItems: 'center',
+  },
   tabItem: {
+    minHeight: 48,
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
     paddingVertical: 4,
   },
+  selectionLine: { width: 26, height: 3, borderRadius: 2 },
   iconPill: {
     width: 44,
     height: 28,
@@ -240,7 +248,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
   },
   tabLabelActive: {
@@ -252,14 +260,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addPill: {
-    width: 48,
-    height: 38,
-    borderRadius: 19,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.72,
-    transform: [{ scale: 0.96 }],
   },
 });

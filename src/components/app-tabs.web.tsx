@@ -1,23 +1,25 @@
+import { useAppTheme } from '@/hooks/useAppTheme';
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
 import { FloatingNavBar } from '@/components/nav/FloatingNavBar';
 
 export default function AppTabs() {
+  const { palette } = useAppTheme();
   return (
     <View style={styles.container}>
       <Stack
         screenOptions={{
           headerShown: false,
-          animation: 'fade',
+          animation: 'none',
           animationDuration: 220,
-          contentStyle: { backgroundColor: '#07090E' },
+          contentStyle: { backgroundColor: palette.bgCanvas },
         }}>
-        <Stack.Screen name="index" options={{ animation: 'fade' }} />
-        <Stack.Screen name="transactions" options={{ animation: 'fade' }} />
-        <Stack.Screen name="loans" options={{ animation: 'fade' }} />
-        <Stack.Screen name="profile" options={{ animation: 'fade' }} />
-        <Stack.Screen name="explore" options={{ animation: 'fade' }} />
+        <Stack.Screen name="index" options={{ animation: 'none' }} />
+        <Stack.Screen name="transactions" options={{ animation: 'none' }} />
+        <Stack.Screen name="loans" options={{ animation: 'none' }} />
+        <Stack.Screen name="profile" options={{ animation: 'none' }} />
+        <Stack.Screen name="explore" options={{ animation: 'none' }} />
       </Stack>
       <FloatingNavBar />
     </View>
@@ -27,7 +29,7 @@ export default function AppTabs() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#07090E',
+    overflow: 'hidden',
     position: 'relative',
     height: '100%',
   },

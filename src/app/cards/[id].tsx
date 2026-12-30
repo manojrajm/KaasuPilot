@@ -1,13 +1,15 @@
+import { themedStyles } from '@/hooks/useAppTheme';
+import { CardReveal } from '@/components/cards/CardTransition';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -29,6 +31,7 @@ import { CardSecrets } from '@/services/cardVault';
 import { formatRelativeDateTime } from '@/utils/date';
 
 export default function CardDetailScreen() {
+  const styles = useStyles();
   useSecureScreen('card-detail');
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -247,15 +250,17 @@ export default function CardDetailScreen() {
 
         {/* Card Interactive Preview */}
         <View style={styles.cardInteractiveWrap}>
-          <BankCard
-            {...baseProps}
-            fullNumber={secrets?.number}
-            expiry={secrets?.expiry}
-            cvv={secrets?.cvv}
-            flipped={flipped}
-            width={cardWidth}
-            onPress={() => setFlipped((prev) => !prev)}
-          />
+          <CardReveal>
+            <BankCard
+              {...baseProps}
+              fullNumber={secrets?.number}
+              expiry={secrets?.expiry}
+              cvv={secrets?.cvv}
+              flipped={flipped}
+              width={cardWidth}
+              onPress={() => setFlipped((prev) => !prev)}
+            />
+          </CardReveal>
           <Text style={styles.flipHint}>
             {flipped ? 'Tap card to view front' : 'Tap card to flip and view magnetic stripe & CVV'}
           </Text>
@@ -265,7 +270,7 @@ export default function CardDetailScreen() {
         <View style={[styles.vaultCard, { width: cardWidth }]}>
           <View style={styles.vaultHeaderRow}>
             <View style={styles.vaultTitleCol}>
-              <Text style={styles.vaultSectionLabel}>HARDWARE VAULT SECRETS</Text>
+              <Text style={styles.vaultSectionLabel}>Card details</Text>
               <Text style={styles.vaultStatusText}>
                 {secrets ? `🔓 Unlocked (${countdown}s remaining)` : '🔒 Zero-Knowledge Encrypted'}
               </Text>
@@ -307,25 +312,25 @@ export default function CardDetailScreen() {
               pressed && { opacity: 0.8 },
             ]}>
             <Text style={[styles.copyBtnText, copied && styles.copyBtnTextSuccess]}>
-              {copied ? '✓ COPIED TO CLIPBOARD (AUTO-CLEAR 30S)' : '📋 COPY FULL CARD NUMBER'}
+              {copied ? '✓ COPIED TO CLIPBOARD (AUTO-CLEAR 30S)' : '📋 Copy card number'}
             </Text>
           </Pressable>
         </View>
 
         {/* Telemetry Metrics Panel */}
         <View style={[styles.telemetryCard, { width: cardWidth }]}>
-          <Text style={styles.telemetryTitle}>FINANCIAL TELEMETRY</Text>
+          <Text style={styles.telemetryTitle}>Account summary</Text>
 
           {isCredit ? (
             <View style={styles.telemetryGrid}>
               <View style={styles.telemetryCol}>
-                <Text style={styles.telemetryLabel}>CURRENT OUTSTANDING</Text>
+                <Text style={styles.telemetryLabel}>Outstanding amount</Text>
                 <Text style={[styles.telemetryValue, outstandingPaise > 0 && styles.debtText]}>
                   {formatPaise(outstandingPaise)}
                 </Text>
               </View>
               <View style={styles.telemetryCol}>
-                <Text style={styles.telemetryLabel}>AVAILABLE LIMIT</Text>
+                <Text style={styles.telemetryLabel}>Available credit</Text>
                 <Text style={[styles.telemetryValue, styles.availableText]}>
                   {formatPaise(availableCreditPaise)}
                 </Text>
@@ -337,7 +342,7 @@ export default function CardDetailScreen() {
             </View>
           ) : (
             <View style={styles.telemetrySingle}>
-              <Text style={styles.telemetryLabel}>LEDGER BALANCE</Text>
+              <Text style={styles.telemetryLabel}>Recorded balance</Text>
               <Text style={[styles.telemetryValueHero, balancePaise < 0 && styles.debtText]}>
                 {formatPaise(balancePaise)}
               </Text>
@@ -347,7 +352,7 @@ export default function CardDetailScreen() {
 
         {/* Activity & Recent Transactions */}
         <View style={[styles.activitySection, { width: cardWidth }]}>
-          <Text style={styles.activityTitle}>CARD TRANSACTIONS ({transactions.length})</Text>
+          <Text style={styles.activityTitle}>Recent transactions ({transactions.length})</Text>
 
           {transactions.length === 0 ? (
             <View style={styles.emptyTransactions}>
@@ -374,7 +379,7 @@ export default function CardDetailScreen() {
         {/* Dangerous Operations */}
         <View style={[{ width: cardWidth, marginTop: Spacing.two }]}>
           <PrimaryButton
-            label="DELETE CARD"
+            label="Delete card"
             tone="danger"
             loading={deleting}
             onPress={handleDelete}
@@ -385,119 +390,119 @@ export default function CardDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#07090E' },
+const useStyles = themedStyles((palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.bgCanvas },
   center: { justifyContent: 'center', alignItems: 'center', padding: Spacing.four, gap: 16 },
-  errorTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
-  errorSub: { color: '#8A96AD', fontSize: 14, textAlign: 'center' },
+  errorTitle: { color: palette.textPrimary, fontSize: 18, fontWeight: '800' },
+  errorSub: { color: palette.textSecondary, fontSize: 14, textAlign: 'center' },
   content: { alignItems: 'center', gap: Spacing.four, paddingHorizontal: Spacing.four },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backBtn: { color: '#00F0FF', fontSize: 15, fontWeight: '700' },
-  headerTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', letterSpacing: 1.5 },
-  editBtn: { color: '#FFD700', fontSize: 15, fontWeight: '700' },
+  backBtn: { color: palette.brandPrimary, fontSize: 15, fontWeight: '700' },
+  headerTitle: { color: palette.textPrimary, fontSize: 15, fontWeight: '800', letterSpacing: 0.2 },
+  editBtn: { color: palette.brandPrimary, fontSize: 15, fontWeight: '700' },
   cardInteractiveWrap: { alignItems: 'center', gap: 8 },
-  flipHint: { color: '#65738E', fontSize: 11, fontWeight: '600' },
+  flipHint: { color: palette.textMuted, fontSize: 11, fontWeight: '600' },
   vaultCard: {
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(0,240,255,0.18)',
+    borderColor: palette.brandBorder,
     padding: Spacing.four,
     gap: Spacing.three,
   },
   vaultHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   vaultTitleCol: { gap: 2 },
-  vaultSectionLabel: { color: '#00F0FF', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
-  vaultStatusText: { color: '#8A96AD', fontSize: 12, fontWeight: '600' },
+  vaultSectionLabel: { color: palette.brandPrimary, fontSize: 11, fontWeight: '800', letterSpacing: 0.2 },
+  vaultStatusText: { color: palette.textSecondary, fontSize: 12, fontWeight: '600' },
   revealPill: {
-    backgroundColor: 'rgba(0,240,255,0.12)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(0,240,255,0.3)',
+    borderColor: palette.brandBorder,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
   revealPillActive: {
-    backgroundColor: 'rgba(255,107,97,0.12)',
-    borderColor: 'rgba(255,107,97,0.4)',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandBorder,
   },
-  revealPillText: { color: '#00F0FF', fontSize: 12, fontWeight: '800' },
-  revealPillTextActive: { color: '#FF6B61' },
+  revealPillText: { color: palette.brandPrimary, fontSize: 12, fontWeight: '800' },
+  revealPillTextActive: { color: palette.alertCrimson },
   secretsGrid: { gap: 10, paddingTop: 4 },
   secretRow: { flexDirection: 'row', gap: 10 },
   secretBox: {
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: palette.brandBorder,
     padding: 10,
     gap: 4,
   },
-  secretBoxLabel: { color: '#65738E', fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  secretBoxValue: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', letterSpacing: 1 },
+  secretBoxLabel: { color: palette.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.2 },
+  secretBoxValue: { color: palette.textPrimary, fontSize: 15, fontWeight: '800', letterSpacing: 0.2 },
   copyBtn: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: palette.brandBorder,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   copyBtnSuccess: {
-    backgroundColor: 'rgba(0,230,118,0.12)',
-    borderColor: 'rgba(0,230,118,0.3)',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandBorder,
   },
-  copyBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', letterSpacing: 1 },
-  copyBtnTextSuccess: { color: '#00E676' },
+  copyBtnText: { color: palette.textPrimary, fontSize: 12, fontWeight: '800', letterSpacing: 0.2 },
+  copyBtnTextSuccess: { color: palette.incomePositive },
   telemetryCard: {
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: palette.brandBorder,
     padding: Spacing.four,
     gap: Spacing.three,
   },
-  telemetryTitle: { color: '#8A96AD', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  telemetryTitle: { color: palette.textSecondary, fontSize: 11, fontWeight: '800', letterSpacing: 0.2 },
   telemetryGrid: { gap: Spacing.three },
   telemetryCol: { gap: 4 },
-  telemetryLabel: { color: '#65738E', fontSize: 11, fontWeight: '700' },
-  telemetryValue: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
+  telemetryLabel: { color: palette.textMuted, fontSize: 11, fontWeight: '700' },
+  telemetryValue: { color: palette.textPrimary, fontSize: 20, fontWeight: '800' },
   telemetrySingle: { gap: 4 },
-  telemetryValueHero: { color: '#FFFFFF', fontSize: 26, fontWeight: '800' },
-  debtText: { color: '#FF6B61' },
-  availableText: { color: '#00E676' },
+  telemetryValueHero: { color: palette.textPrimary, fontSize: 26, fontWeight: '800' },
+  debtText: { color: palette.alertCrimson },
+  availableText: { color: palette.incomePositive },
   telemetryRowFull: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingTop: 10,
   },
-  telemetrySubLabel: { color: '#8A96AD', fontSize: 12 },
-  telemetrySubValue: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  telemetrySubLabel: { color: palette.textSecondary, fontSize: 12 },
+  telemetrySubValue: { color: palette.textPrimary, fontSize: 14, fontWeight: '700' },
   activitySection: {
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: palette.brandBorder,
     padding: Spacing.four,
     gap: Spacing.three,
   },
-  activityTitle: { color: '#8A96AD', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  activityTitle: { color: palette.textSecondary, fontSize: 11, fontWeight: '800', letterSpacing: 0.2 },
   emptyTransactions: { paddingVertical: 16, alignItems: 'center' },
-  emptyTxnText: { color: '#5A667D', fontSize: 13 },
+  emptyTxnText: { color: palette.textMuted, fontSize: 13 },
   txnRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.04)',
+    borderBottomColor: palette.brandBorder,
   },
   txnLeft: { gap: 2 },
-  txnMerchant: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  txnDate: { color: '#65738E', fontSize: 11 },
+  txnMerchant: { color: palette.textPrimary, fontSize: 14, fontWeight: '700' },
+  txnDate: { color: palette.textMuted, fontSize: 11 },
   txnAmount: { fontSize: 15, fontWeight: '800' },
-  txnAmountIncome: { color: '#00E676' },
-  txnAmountExpense: { color: '#FFFFFF' },
-});
+  txnAmountIncome: { color: palette.incomePositive },
+  txnAmountExpense: { color: palette.textPrimary },
+}));

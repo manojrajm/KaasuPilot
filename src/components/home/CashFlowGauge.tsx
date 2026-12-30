@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { formatPaise, formatCompactPaise } from '@/domain/money/format';
+import { formatCompactPaise } from '@/domain/money/format';
 import { Paise } from '@/domain/money/paise';
 
 export interface CashFlowInfo {
@@ -29,8 +29,8 @@ export function CashFlowGauge({ cashFlow }: CashFlowGaugeProps) {
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>THIS MONTH'S CASH FLOW</Text>
-        <Text style={styles.monthTag}>NOVEMBER 2026</Text>
+        <Text style={styles.sectionTitle}>Monthly cash flow</Text>
+        <Text style={styles.monthTag}>{new Date().toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</Text>
       </View>
 
       {/* Income vs Spent Telemetry Cards */}

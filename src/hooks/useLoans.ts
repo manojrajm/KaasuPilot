@@ -13,10 +13,13 @@ export function useLoans() {
   const [monthlyIncomePaise, setMonthlyIncomePaise] = useState(0);
   const [liquidBalancePaise, setLiquidBalancePaise] = useState(0);
 
-  // Calendar View Month Navigation (Default current date)
-  const now = new Date();
-  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
-  const [selectedMonthIndex, setSelectedMonthIndex] = useState(now.getMonth());
+  // Keep the month and year in one update, including across year boundaries.
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return now.getFullYear() * 12 + now.getMonth();
+  });
+  const selectedYear = Math.floor(month / 12);
+  const selectedMonthIndex = month - selectedYear * 12;
 
   useEffect(() => {
     let active = true;
@@ -63,24 +66,8 @@ export function useLoans() {
     return calculateLoanHealthScore(loans, monthlyIncomePaise, liquidBalancePaise);
   }, [loans, monthlyIncomePaise, liquidBalancePaise]);
 
-  // Month navigation helpers
-  const goToNextMonth = useCallback(() => {
-    if (selectedMonthIndex === 11) {
-      setSelectedMonthIndex(0);
-      setSelectedYear((y) => y + 1);
-    } else {
-      setSelectedMonthIndex((m) => m + 1);
-    }
-  }, [selectedMonthIndex]);
-
-  const goToPrevMonth = useCallback(() => {
-    if (selectedMonthIndex === 0) {
-      setSelectedMonthIndex(11);
-      setSelectedYear((y) => y - 1);
-    } else {
-      setSelectedMonthIndex((m) => m - 1);
-    }
-  }, [selectedMonthIndex]);
+  const goToNextMonth = useCallback(() => setMonth((current) => current + 1), []);
+  const goToPrevMonth = useCallback(() => setMonth((current) => current - 1), []);
 
   const markPaid = useCallback(async (loanId: string): Promise<PayResult> => {
     return loanRepo.payNextEmi(loanId);

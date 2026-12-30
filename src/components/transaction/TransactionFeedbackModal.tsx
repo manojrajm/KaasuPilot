@@ -1,9 +1,12 @@
+import { themedStyles, useAppTheme } from '@/hooks/useAppTheme';
+import { useReducedMotion } from 'react-native-reanimated';
+import { MotionSurface, popupIn } from '@/components/ui/Motion';
 import React, { useEffect } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { formatPaise } from '@/domain/money/format';
@@ -26,28 +29,34 @@ export function TransactionFeedbackModal({
   merchant,
   onClose,
 }: TransactionFeedbackModalProps) {
+  const styles = useStyles();
+  const reduced = useReducedMotion();
+  const { experience } = useAppTheme();
+  const close = React.useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
+  const video = experience.videoReactionsEnabled;
   const isIncome = direction === 'credit';
 
-  // Auto-dismiss after 2.8 seconds
   useEffect(() => {
     if (!visible) return;
     const timer = setTimeout(() => {
-      onClose();
-    }, 2800);
+      close.current();
+    }, video && !reduced ? 2800 : 1450);
 
     return () => clearTimeout(timer);
-  }, [visible, onClose]);
+  }, [visible, video, reduced]);
 
   if (!visible) return null;
 
   return (
     <Modal
       visible={visible}
-      animationType="fade"
+      animationType="none"
       transparent
       onRequestClose={onClose}>
       <Pressable onPress={onClose} style={styles.overlay}>
-        <Pressable
+        <MotionSurface
+          entering={popupIn}
           onPress={(e) => e.stopPropagation()}
           style={[
             styles.cardContainer,
@@ -70,18 +79,20 @@ export function TransactionFeedbackModal({
                 styles.statusText,
                 isIncome ? styles.statusTextIncome : styles.statusTextExpense,
               ]}>
-              {isIncome ? '⚡ 3D QUANTUM VAULT // INFLOW ⚡' : '💔 EXPENSE OUTFLOW'}
+              {'\u2713  '}{isIncome ? 'Income saved' : 'Expense saved'}
             </Text>
           </View>
 
           {/* Video Reactions: Income MP4 vs Expense MP4 */}
-          <View style={styles.gifWrapper}>
-            {isIncome ? (
-              <IncomeVideoReaction size={175} />
-            ) : (
-              <ExpenseVideoReaction size={175} />
-            )}
-          </View>
+          {video && !reduced && (
+            <View style={styles.gifWrapper}>
+              {isIncome ? (
+                <IncomeVideoReaction size={175} />
+              ) : (
+                <ExpenseVideoReaction size={175} />
+              )}
+            </View>
+          )}
 
           {/* Amount Badge */}
           <Text
@@ -90,19 +101,12 @@ export function TransactionFeedbackModal({
               isIncome ? styles.amountIncome : styles.amountExpense,
             ]}>
             {isIncome ? '+ ' : '- '}
-            {formatPaise(amountPaise)}
+            {formatPaise(amountPaise, { showPaise: true })}
           </Text>
 
           {/* Merchant / Description */}
           <Text style={styles.merchantText} numberOfLines={1}>
             {merchant}
-          </Text>
-
-          {/* Sympathetic or Celebratory Message */}
-          <Text style={styles.punchlineText}>
-            {isIncome
-              ? '🎉 3D Vault Core Supercharged! Funds secured with zero-cloud encryption.'
-              : '💸 Ouch! Wallet felt that one. Stay disciplined, hero!'}
           </Text>
 
           {/* Dismiss Action Button */}
@@ -114,19 +118,19 @@ export function TransactionFeedbackModal({
               pressed && styles.actionBtnPressed,
             ]}>
             <Text style={styles.actionBtnText}>
-              {isIncome ? '⚡ Secure In Vault' : 'Got It, Move On'}
+              Done
             </Text>
           </Pressable>
-        </Pressable>
+        </MotionSurface>
       </Pressable>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.82)',
+    backgroundColor: palette.bgModalOverlay,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
@@ -134,25 +138,25 @@ const styles = StyleSheet.create({
   cardContainer: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 28,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1.8,
-    shadowColor: '#000000',
+    shadowColor: palette.shadowColor,
     shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.6,
+    shadowOpacity: 0.18,
     shadowRadius: 24,
     elevation: 16,
     gap: 12,
   },
   cardIncome: {
-    borderColor: 'rgba(0, 230, 118, 0.45)',
-    shadowColor: '#00E676',
+    borderColor: palette.brandBorder,
+    shadowColor: palette.shadowColor,
   },
   cardExpense: {
-    borderColor: 'rgba(255, 59, 48, 0.45)',
-    shadowColor: '#FF3B30',
+    borderColor: palette.brandBorder,
+    shadowColor: palette.shadowColor,
   },
   statusPill: {
     flexDirection: 'row',
@@ -163,14 +167,14 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   statusPillIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.14)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.3)',
+    borderColor: palette.brandBorder,
   },
   statusPillExpense: {
-    backgroundColor: 'rgba(255, 59, 48, 0.14)',
+    backgroundColor: palette.alertSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255, 59, 48, 0.3)',
+    borderColor: palette.brandBorder,
   },
   pulseDot: {
     width: 6,
@@ -178,10 +182,10 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   pulseDotIncome: {
-    backgroundColor: '#00E676',
+    backgroundColor: palette.brandPrimary,
   },
   pulseDotExpense: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: palette.alertCrimson,
   },
   statusText: {
     fontSize: 10.5,
@@ -189,10 +193,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   statusTextIncome: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   statusTextExpense: {
-    color: '#FF6B6B',
+    color: palette.textPrimary,
   },
   gifWrapper: {
     width: 170,
@@ -201,7 +205,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#000000',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
     marginVertical: 4,
   },
   gifImage: {
@@ -214,13 +218,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   amountIncome: {
-    color: '#00E676',
+    color: palette.incomePositive,
     textShadowColor: 'rgba(0, 230, 118, 0.4)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
   },
   amountExpense: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     textShadowColor: 'rgba(255, 59, 48, 0.4)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
@@ -228,15 +232,8 @@ const styles = StyleSheet.create({
   merchantText: {
     fontSize: 14.5,
     fontWeight: '700',
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     marginTop: -4,
-  },
-  punchlineText: {
-    fontSize: 12.5,
-    color: '#C5D1E0',
-    textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: 8,
   },
   actionBtn: {
     width: '100%',
@@ -246,18 +243,18 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   actionBtnIncome: {
-    backgroundColor: '#00E676',
-    shadowColor: '#00E676',
+    backgroundColor: palette.brandPrimary,
+    shadowColor: palette.shadowColor,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
     elevation: 6,
   },
   actionBtnExpense: {
-    backgroundColor: '#FFB800',
-    shadowColor: '#FFB800',
+    backgroundColor: palette.brandPrimary,
+    shadowColor: palette.shadowColor,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
     elevation: 6,
   },
@@ -268,7 +265,7 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontSize: 13.5,
     fontWeight: '800',
-    color: '#07090E',
+    color: palette.textInverse,
     letterSpacing: 0.4,
   },
-});
+}));

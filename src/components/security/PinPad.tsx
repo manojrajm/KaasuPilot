@@ -1,5 +1,7 @@
+import { Text } from '@/components/ui/Typography';
+import { themedStyles } from '@/hooks/useAppTheme';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 
 interface PinPadProps {
@@ -27,6 +29,7 @@ export function PinPad({
   biometricLabel = '☝',
   onKeyPress,
 }: PinPadProps) {
+  const styles = useStyles();
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
 
   const press = (key: (typeof KEYS)[number]) => {
@@ -77,7 +80,7 @@ export function PinPad({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   container: {
     alignItems: 'center',
     gap: 26,
@@ -91,13 +94,13 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 240, 255, 0.6)',
+    borderColor: palette.brandBorder,
   },
   dotFilled: {
-    backgroundColor: '#00F0FF',
-    borderColor: '#00F0FF',
-    shadowColor: '#00F0FF',
-    shadowOpacity: 0.8,
+    backgroundColor: palette.brandPrimary,
+    borderColor: palette.brandPrimary,
+    shadowColor: palette.brandPrimary,
+    shadowOpacity: 0.14,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 0 },
   },
@@ -116,24 +119,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   digitKey: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   keyPressed: {
-    backgroundColor: 'rgba(0, 240, 255, 0.18)',
-    borderColor: 'rgba(0, 240, 255, 0.5)',
+    backgroundColor: palette.brandBorder,
+    borderColor: palette.brandBorder,
   },
   keyDisabled: {
     opacity: 0.35,
   },
   keyText: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 28,
     fontWeight: '300',
   },
   actionKeyText: {
     fontSize: 24,
-    color: '#00F0FF',
+    color: palette.brandPrimary,
   },
-});
+}));

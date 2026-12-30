@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   ActivityIndicator,
   Alert,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import {

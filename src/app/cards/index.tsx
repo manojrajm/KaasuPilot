@@ -1,6 +1,8 @@
+import { themedStyles } from '@/hooks/useAppTheme';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BankCard } from '@/components/cards/BankCard';
@@ -10,6 +12,7 @@ import { formatPaise } from '@/domain/money/format';
 import { useAccounts } from '@/hooks/useAccounts';
 
 export default function CardsScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -31,7 +34,7 @@ export default function CardsScreen() {
           <Pressable onPress={() => router.back()} hitSlop={10}>
             <Text style={styles.back}>‹ Back</Text>
           </Pressable>
-          <Text style={styles.title}>MY CARDS</Text>
+          <Text style={styles.title}>My cards</Text>
           <Pressable onPress={() => router.push('/cards/new')} hitSlop={10} style={styles.addBtn}>
             <Text style={styles.addText}>＋ Add</Text>
           </Pressable>
@@ -67,30 +70,30 @@ export default function CardsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#07090E' },
+const useStyles = themedStyles((palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.bgCanvas },
   content: { alignItems: 'center', gap: Spacing.four, paddingHorizontal: Spacing.four },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  back: { color: '#00F0FF', fontSize: 15, fontWeight: '700' },
-  title: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', letterSpacing: 2 },
-  addBtn: { backgroundColor: 'rgba(0,240,255,0.12)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
-  addText: { color: '#00F0FF', fontWeight: '800' },
+  back: { color: palette.brandPrimary, fontSize: 15, fontWeight: '700' },
+  title: { color: palette.textPrimary, fontSize: 16, fontWeight: '800', letterSpacing: 0.2 },
+  addBtn: { backgroundColor: palette.brandSoft, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
+  addText: { color: palette.brandPrimary, fontWeight: '800' },
   empty: {
     borderRadius: 16,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: 'rgba(0,240,255,0.4)',
+    borderColor: palette.brandBorder,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
   emptyIcon: { fontSize: 34 },
-  emptyTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
-  emptySub: { color: '#8A96AD', fontSize: 12 },
+  emptyTitle: { color: palette.textPrimary, fontSize: 17, fontWeight: '700' },
+  emptySub: { color: palette.textSecondary, fontSize: 12 },
   cardBlock: { alignItems: 'center', gap: 8 },
   meta: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
-  metaLabel: { color: '#8A96AD', fontSize: 13 },
-  metaValue: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  metaDebt: { color: '#FF6B61' },
-  note: { color: '#65738E', fontSize: 12, lineHeight: 18, textAlign: 'center' },
-});
+  metaLabel: { color: palette.textSecondary, fontSize: 13 },
+  metaValue: { color: palette.textPrimary, fontSize: 15, fontWeight: '700' },
+  metaDebt: { color: palette.alertCrimson },
+  note: { color: palette.textMuted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
+}));

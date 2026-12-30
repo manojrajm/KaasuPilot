@@ -1,9 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import { useSheetDrag } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
+import { themedStyles } from '@/hooks/useAppTheme';
+import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +42,8 @@ export function CalendarDateModal({
   onSelectDate,
   onSelectFullMonth,
 }: CalendarDateModalProps) {
+  const styles = useStyles();
+  const drag = useSheetDrag(onClose);
   const insets = useSafeAreaInsets();
   const today = new Date();
 
@@ -108,27 +113,27 @@ export function CalendarDateModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="none" transparent onShow={drag.prepare} onRequestClose={drag.dismiss}>
       <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
+        <Pressable style={styles.backdrop} onPress={drag.dismiss} />
 
-        <View style={[styles.sheet, { paddingBottom: Math.max(24, insets.bottom + 16) }]}>
+        <Animated.View style={[styles.sheet, drag.dragStyle, { paddingBottom: Math.max(24, insets.bottom + 16) }]}>
           {/* Top Drag Handle */}
-          <View style={styles.dragHandleContainer}>
+          <View {...drag.panHandlers} style={styles.dragHandleContainer}>
             <View style={styles.dragHandleBar} />
           </View>
 
           {/* Header */}
-          <View style={styles.header}>
+          <View {...drag.panHandlers} style={styles.header}>
             <View>
               <View style={styles.badgeRow}>
                 <Text style={styles.badgeIcon}>📅</Text>
-                <Text style={styles.badgeText}>CALENDAR TELEMETRY</Text>
+                <Text style={styles.badgeText}>Choose dates</Text>
               </View>
               <Text style={styles.title}>Select Specific Date</Text>
             </View>
 
-            <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
+            <Pressable onPress={drag.dismiss} style={styles.closeBtn} hitSlop={10}>
               <Text style={styles.closeText}>✕</Text>
             </Pressable>
           </View>
@@ -209,16 +214,16 @@ export function CalendarDateModal({
               </Text>
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: palette.bgModalOverlay,
     justifyContent: 'flex-end',
   },
   backdrop: {
@@ -229,11 +234,14 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   sheet: {
-    backgroundColor: '#0A0D14',
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 560,
+    backgroundColor: palette.bgSurface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
+    borderColor: palette.brandBorder,
     paddingHorizontal: 16,
     paddingTop: 10,
     gap: 14,
@@ -246,7 +254,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: palette.bgSubtle,
   },
   header: {
     flexDirection: 'row',
@@ -254,7 +262,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: palette.borderHairline,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -267,13 +275,13 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     letterSpacing: 0.8,
   },
   title: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: -0.3,
     marginTop: 1,
   },
@@ -281,12 +289,12 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeText: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -294,23 +302,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0F131C',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: palette.borderHairline,
   },
   arrowBtn: {
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   arrowText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 11,
     fontWeight: '800',
   },
@@ -320,12 +328,12 @@ const styles = StyleSheet.create({
   monthTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: 0.5,
   },
   monthSub: {
     fontSize: 9.5,
-    color: '#65738E',
+    color: palette.textMuted,
     marginTop: 1,
   },
   weekdaysRow: {
@@ -338,7 +346,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 10,
     fontWeight: '800',
-    color: '#65738E',
+    color: palette.textMuted,
     letterSpacing: 0.8,
   },
   daysGrid: {
@@ -359,11 +367,11 @@ const styles = StyleSheet.create({
   },
   daySlotToday: {
     borderWidth: 1,
-    borderColor: '#FFD700',
-    backgroundColor: 'rgba(255, 215, 0, 0.06)',
+    borderColor: palette.brandPrimary,
+    backgroundColor: palette.brandSoft,
   },
   daySlotSelected: {
-    backgroundColor: '#00F0FF',
+    backgroundColor: palette.brandPrimary,
   },
   daySlotPressed: {
     opacity: 0.6,
@@ -371,21 +379,21 @@ const styles = StyleSheet.create({
   dayText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#DCE4F0',
+    color: palette.textPrimary,
   },
   dayTextToday: {
-    color: '#FFD700',
+    color: palette.brandPrimary,
     fontWeight: '900',
   },
   dayTextSelected: {
-    color: '#07090E',
+    color: palette.textInverse,
     fontWeight: '900',
   },
   todayDot: {
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#FFD700',
+    backgroundColor: palette.brandPrimary,
     position: 'absolute',
     bottom: 4,
   },
@@ -396,24 +404,24 @@ const styles = StyleSheet.create({
   },
   shortcutBtn: {
     flex: 1,
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
+    backgroundColor: palette.brandSoft,
     paddingVertical: 10,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#00F0FF',
+    borderColor: palette.brandPrimary,
   },
   shortcutBtnSecondary: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: palette.bgSubtle,
+    borderColor: palette.borderHairline,
   },
   shortcutBtnText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 12,
     fontWeight: '800',
   },
   shortcutBtnTextSecondary: {
-    color: '#DCE4F0',
+    color: palette.textPrimary,
   },
-});
+}));

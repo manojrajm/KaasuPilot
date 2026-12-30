@@ -1,4 +1,8 @@
+import { sheetIn } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
+import { themedStyles } from '@/hooks/useAppTheme';
 import React, { useMemo, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Alert,
   FlatList,
@@ -6,7 +10,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -27,6 +30,7 @@ export function CategoryStudioModal({
   onClose,
   onSelectCategory,
 }: CategoryStudioModalProps) {
+  const styles = useStyles();
   const {
     expenseCategories,
     incomeCategories,
@@ -188,14 +192,14 @@ export function CategoryStudioModal({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent={false}
       onRequestClose={onClose}>
-      <View style={styles.container}>
+      <Animated.View entering={sheetIn} style={styles.container}>
         {/* TOP APP BAR */}
         <View style={styles.headerBar}>
           <View>
-            <Text style={styles.headerTitle}>CATEGORY STUDIO</Text>
+            <Text style={styles.headerTitle}>Categories</Text>
             <Text style={styles.headerSubtitle}>
               Personalize expense taxonomy & income streams
             </Text>
@@ -355,7 +359,7 @@ export function CategoryStudioModal({
               <Pressable
                 onPress={handleResetDefaults}
                 style={styles.resetBtn}>
-                <Text style={styles.resetBtnText}>RESTORE SYSTEM DEFAULTS</Text>
+                <Text style={styles.resetBtnText}>Restore defaults</Text>
               </Pressable>
             </View>
           }
@@ -369,15 +373,15 @@ export function CategoryStudioModal({
           onClose={() => setIsEditorVisible(false)}
           onSave={handleSaveEditor}
         />
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     paddingTop: Platform.OS === 'ios' ? 54 : 24,
   },
   headerBar: {
@@ -387,31 +391,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: palette.borderHairline,
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 1.2,
+    color: palette.textPrimary,
+    letterSpacing: 0.2,
   },
   headerSubtitle: {
     fontSize: 12,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     marginTop: 2,
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
   },
   closeBtnText: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -426,30 +430,30 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 14,
-    backgroundColor: '#0E131F',
+    backgroundColor: palette.bgSurface,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: palette.borderHairline,
   },
   tabBtnActiveExpense: {
-    backgroundColor: 'rgba(255, 149, 0, 0.12)',
-    borderColor: '#FF9500',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   tabBtnActiveIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.12)',
-    borderColor: '#00E676',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   tabBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#65738E',
+    color: palette.textMuted,
     letterSpacing: 0.8,
   },
   tabBtnTextActiveExpense: {
-    color: '#FF9500',
+    color: palette.brandPrimary,
   },
   tabBtnTextActiveIncome: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   searchActionRow: {
     flexDirection: 'row',
@@ -462,11 +466,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0E131F',
+    backgroundColor: palette.bgSurface,
     borderRadius: 14,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
   },
   searchIcon: {
     fontSize: 13,
@@ -475,12 +479,12 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     paddingVertical: 10,
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 13,
     fontWeight: '600',
   },
   searchClearText: {
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     fontSize: 13,
     paddingHorizontal: 4,
   },
@@ -493,12 +497,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   addNewBtnExpense: {
-    backgroundColor: 'rgba(255, 149, 0, 0.16)',
-    borderColor: '#FF9500',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   addNewBtnIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.16)',
-    borderColor: '#00E676',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   addNewBtnText: {
     fontSize: 11,
@@ -506,10 +510,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   addNewBtnTextExpense: {
-    color: '#FFA826',
+    color: palette.brandPrimary,
   },
   addNewBtnTextIncome: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   listContent: {
     padding: 20,
@@ -518,11 +522,11 @@ const styles = StyleSheet.create({
   categoryCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0E131F',
+    backgroundColor: palette.bgSurface,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: palette.borderHairline,
   },
   categoryInfo: {
     marginLeft: 14,
@@ -537,7 +541,7 @@ const styles = StyleSheet.create({
   categoryName: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: 0.3,
     maxWidth: '70%',
   },
@@ -545,26 +549,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 5,
-    backgroundColor: 'rgba(142, 155, 176, 0.12)',
+    backgroundColor: palette.brandSoft,
   },
   systemBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     letterSpacing: 0.5,
   },
   customBadge: {
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 5,
-    backgroundColor: 'rgba(0, 240, 255, 0.14)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 0.5,
-    borderColor: '#00F0FF',
+    borderColor: palette.brandPrimary,
   },
   customBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     letterSpacing: 0.5,
   },
   metaRow: {
@@ -574,19 +578,19 @@ const styles = StyleSheet.create({
   },
   txCountText: {
     fontSize: 12,
-    color: '#65738E',
+    color: palette.textMuted,
     fontWeight: '600',
   },
   taxPill: {
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 4,
-    backgroundColor: 'rgba(0, 240, 255, 0.1)',
+    backgroundColor: palette.brandSoft,
   },
   taxPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#00F0FF',
+    color: palette.brandPrimary,
   },
   actionCol: {
     flexDirection: 'row',
@@ -597,17 +601,17 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   editIconText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
   deleteIconText: {
-    color: '#FF5E3A',
+    color: palette.alertCrimson,
     fontSize: 13,
   },
   emptyContainer: {
@@ -622,11 +626,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   emptySub: {
     fontSize: 13,
-    color: '#65738E',
+    color: palette.textMuted,
   },
   footerContainer: {
     paddingVertical: 24,
@@ -636,14 +640,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: '#141C2E',
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
   },
   resetBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 1,
+    color: palette.textSecondary,
+    letterSpacing: 0.2,
   },
-});
+}));

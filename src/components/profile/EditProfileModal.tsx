@@ -1,10 +1,11 @@
+import { MotionSurface, sheetIn } from '@/components/ui/Motion';
+import { themedStyles } from '@/hooks/useAppTheme';
 import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -27,6 +28,7 @@ export function EditProfileModal({
   onClose,
   onSave,
 }: EditProfileModalProps) {
+  const styles = useStyles();
   const { accounts } = useAccounts();
   const [name, setName] = useState(profile.name);
   const [incomeStr, setIncomeStr] = useState(
@@ -62,17 +64,17 @@ export function EditProfileModal({
   return (
     <Modal
       visible={visible}
-      animationType="fade"
+      animationType="none"
       transparent
       onRequestClose={onClose}>
       <Pressable onPress={onClose} style={styles.modalOverlay}>
-        <Pressable
+        <MotionSurface entering={sheetIn}
           onPress={(e) => e.stopPropagation()}
           style={styles.sheetContainer}>
           {/* Header */}
           <View style={styles.headerRow}>
             <View>
-              <Text style={styles.headerTitle}>EDIT PROFILE TELEMETRY</Text>
+              <Text style={styles.headerTitle}>Edit profile</Text>
               <Text style={styles.headerSub}>Updates on-device local state</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
@@ -83,7 +85,7 @@ export function EditProfileModal({
           <View style={styles.formBody}>
             {/* Field 1: Pilot Name */}
             <View style={styles.fieldBlock}>
-              <Text style={styles.fieldLabel}>PILOT NAME</Text>
+              <Text style={styles.fieldLabel}>Your name</Text>
               <TextInput
                 value={name}
                 onChangeText={setName}
@@ -95,7 +97,7 @@ export function EditProfileModal({
 
             {/* Field 2: Monthly Salary */}
             <View style={styles.fieldBlock}>
-              <Text style={styles.fieldLabel}>MONTHLY SALARY (INR)</Text>
+              <Text style={styles.fieldLabel}>Monthly salary (INR)</Text>
               <View style={styles.incomeInputRow}>
                 <Text style={styles.rupeePrefix}>₹</Text>
                 <TextInput
@@ -112,7 +114,7 @@ export function EditProfileModal({
             {/* Field 3: Salary Credited To Account */}
             {accountOptions.length > 0 ? (
               <ChipGroup
-                label="SALARY CREDITED TO ACCOUNT"
+                label="Salary credited to account"
                 options={accountOptions}
                 selected={salaryAccountId}
                 onSelect={setSalaryAccountId}
@@ -141,16 +143,16 @@ export function EditProfileModal({
               <Text style={styles.saveBtnText}>⚡ SAVE TELEMETRY LOCALLY</Text>
             </Pressable>
           </View>
-        </Pressable>
+        </MotionSurface>
       </Pressable>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.82)',
+    backgroundColor: palette.bgModalOverlay,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -158,15 +160,15 @@ const styles = StyleSheet.create({
   sheetContainer: {
     width: '100%',
     maxWidth: 400,
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 24,
     padding: 22,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 215, 0, 0.3)',
+    borderColor: palette.brandBorder,
     gap: 16,
-    shadowColor: '#000000',
+    shadowColor: palette.shadowColor,
     shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.7,
+    shadowOpacity: 0.1,
     shadowRadius: 28,
     elevation: 20,
   },
@@ -176,27 +178,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerTitle: {
-    fontSize: 15,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: 0.5,
   },
   headerSub: {
     fontSize: 10,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     marginTop: 2,
   },
   closeBtn: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeBtnText: {
     fontSize: 12,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
     fontWeight: '700',
   },
   formBody: {
@@ -206,46 +208,46 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   fieldLabel: {
-    fontSize: 9.5,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#65738E',
+    color: palette.textMuted,
     letterSpacing: 0.8,
   },
   textInput: {
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 14,
     fontWeight: '600',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
   },
   incomeInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderRadius: 12,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     gap: 6,
   },
   rupeePrefix: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   incomeTextInput: {
     flex: 1,
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 16,
     fontWeight: '700',
     paddingVertical: 10,
   },
   saveBtn: {
-    backgroundColor: '#FFB800',
+    backgroundColor: palette.brandPrimary,
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: 'center',
@@ -255,11 +257,11 @@ const styles = StyleSheet.create({
   saveBtnText: {
     fontSize: 12.5,
     fontWeight: '900',
-    color: '#07090E',
+    color: palette.textInverse,
     letterSpacing: 0.6,
   },
   btnPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
   },
-});
+}));

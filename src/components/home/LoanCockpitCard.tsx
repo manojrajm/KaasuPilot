@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Check, ChevronRight, Landmark } from 'lucide-react-native';
 
 import { formatPaise } from '@/domain/money/format';
@@ -147,7 +148,7 @@ export function LoanCockpitCard({
           <Text
             style={[
               styles.payButtonText,
-              { color: nextEmi.isPaid ? palette.incomePositive : '#FFFFFF' },
+              { color: nextEmi.isPaid ? palette.incomePositive : palette.textInverse },
             ]}>
             {nextEmi.isPaid ? 'Paid' : 'Mark paid'}
           </Text>

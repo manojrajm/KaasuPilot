@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ChevronRight, Wallet } from 'lucide-react-native';
 
 import { formatPaise } from '@/domain/money/format';
@@ -9,7 +10,7 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 interface RecentTransactionsFeedProps {
   transactions: TransactionItem[];
   onPressViewAll?: () => void;
-  onPressTransaction?: (tx: TransactionItem) => void;
+  onPressTransaction?: (tx: TransactionItem, originY: number) => void;
 }
 
 export function RecentTransactionsFeed({
@@ -79,7 +80,7 @@ export function RecentTransactionsFeed({
             return (
               <React.Fragment key={tx.id}>
                 <Pressable
-                  onPress={() => onPressTransaction?.(tx)}
+                  onPress={(event) => onPressTransaction?.(tx, event.nativeEvent.pageY)}
                   style={({ pressed }) => [
                     styles.txRow,
                     pressed && { backgroundColor: palette.bgSubtle },
@@ -111,7 +112,7 @@ export function RecentTransactionsFeed({
 
                   <Text style={[styles.txAmount, { color: amountColor }]}>
                     {amountSign}
-                    {formatPaise(tx.amountPaise)}
+                    {formatPaise(tx.amountPaise, { showPaise: true })}
                   </Text>
                 </Pressable>
 

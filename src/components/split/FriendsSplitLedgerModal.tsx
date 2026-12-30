@@ -1,4 +1,7 @@
+import { useSheetDrag } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
 import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Alert,
   Modal,
@@ -6,7 +9,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -42,6 +44,7 @@ export function FriendsSplitLedgerModal({
   payerName,
   onSettleDebtor,
 }: FriendsSplitLedgerModalProps) {
+  const drag = useSheetDrag(onClose);
   const insets = useSafeAreaInsets();
   const { palette } = useAppTheme();
   const [tab, setTab] = useState<'open' | 'settled'>('open');
@@ -88,13 +91,13 @@ export function FriendsSplitLedgerModal({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="none"
       statusBarTranslucent
-      onRequestClose={onClose}>
+      onShow={drag.prepare} onRequestClose={drag.dismiss}>
       <View style={[styles.overlay, { backgroundColor: palette.bgModalOverlay }]}>
-        <View
-          style={[
+        <Animated.View style={[
             styles.sheet,
+            drag.dragStyle,
             {
               backgroundColor: palette.bgCanvas,
               paddingTop: Math.max(insets.top, 16),
@@ -102,10 +105,10 @@ export function FriendsSplitLedgerModal({
             },
           ]}>
           {/* Header */}
-          <View style={styles.header}>
+          <View {...drag.panHandlers} style={styles.header}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
-                Friends split ledger
+                Shared expenses
               </Text>
               <Text style={[styles.headerSub, { color: palette.textSecondary }]}>
                 Track break-time & group expenses
@@ -113,7 +116,7 @@ export function FriendsSplitLedgerModal({
             </View>
 
             <Pressable
-              onPress={onClose}
+              onPress={drag.dismiss}
               style={[styles.closeBtn, { backgroundColor: palette.bgSubtle }]}
               hitSlop={10}>
               <X color={palette.textSecondary} size={18} strokeWidth={2} />
@@ -385,7 +388,7 @@ export function FriendsSplitLedgerModal({
               </Text>
             </View>
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

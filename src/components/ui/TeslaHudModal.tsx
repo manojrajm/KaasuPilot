@@ -1,5 +1,9 @@
+import { useReveal } from './Presentation';
+import Animated from 'react-native-reanimated';
+import { MotionSurface } from '@/components/ui/Motion';
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -58,6 +62,7 @@ export function TeslaHudModal({
 }: TeslaHudModalProps) {
   const { palette } = useAppTheme();
 
+  const reveal = useReveal(visible, onClose, 'info');
   if (!visible) return null;
 
   const resolvedAccent = accentColor || palette.brandPrimary;
@@ -65,16 +70,18 @@ export function TeslaHudModal({
   return (
     <Modal
       visible={visible}
-      animationType="fade"
+      animationType="none"
       transparent
-      onRequestClose={onClose}>
+      onRequestClose={reveal.dismiss}>
+      <Animated.View style={[{ flex: 1 }, reveal.backdrop]}>
       <Pressable
-        onPress={onClose}
+        onPress={reveal.dismiss}
         style={[styles.overlay, { backgroundColor: palette.bgModalOverlay }]}>
-        <Pressable
+        <MotionSurface
           onPress={(e) => e.stopPropagation()}
           style={[
             styles.dialogCard,
+            reveal.surface,
             {
               backgroundColor: palette.bgSurface,
               borderColor: palette.borderHairline,
@@ -92,7 +99,7 @@ export function TeslaHudModal({
             )}
 
             <Pressable
-              onPress={onClose}
+              onPress={reveal.dismiss}
               style={[styles.closeBtn, { backgroundColor: palette.bgSubtle }]}
               hitSlop={10}>
               <X color={palette.textSecondary} size={16} strokeWidth={2} />
@@ -100,7 +107,7 @@ export function TeslaHudModal({
           </View>
 
           {/* Icon + Copy */}
-          <View style={styles.bodySection}>
+          <Animated.View style={[styles.bodySection, reveal.content]}>
             <View
               style={[
                 styles.iconBadge,
@@ -117,22 +124,23 @@ export function TeslaHudModal({
                 {subtitle}
               </Text>
             ) : null}
-          </View>
+          </Animated.View>
 
           {/* Primary Action Button */}
           <Pressable
-            onPress={onClose}
+            onPress={reveal.dismiss}
             style={({ pressed }) => [
               styles.primaryBtn,
-              { backgroundColor: resolvedAccent },
+              { backgroundColor: palette.brandPrimary },
               pressed && styles.btnPressed,
             ]}>
-            <Text style={[styles.primaryBtnText, { color: '#FFFFFF' }]}>
+            <Text style={[styles.primaryBtnText, { color: palette.textInverse }]}>
               {buttonText}
             </Text>
           </Pressable>
-        </Pressable>
+        </MotionSurface>
       </Pressable>
+      </Animated.View>
     </Modal>
   );
 }

@@ -1,11 +1,14 @@
+import { useSheetDrag } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
+import { themedStyles } from '@/hooks/useAppTheme';
 import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Alert,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -32,6 +35,8 @@ export function ColdVaultModal({
   onClose,
   onRestoreSuccess,
 }: ColdVaultModalProps) {
+  const styles = useStyles();
+  const drag = useSheetDrag(onClose);
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<'export' | 'restore'>(initialMode);
   const [pin, setPin] = useState('');
@@ -134,26 +139,26 @@ export function ColdVaultModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="none" transparent onShow={drag.prepare} onRequestClose={drag.dismiss}>
       <View style={styles.overlay}>
-        <Pressable style={styles.dismissBackdrop} onPress={onClose} />
-        <View style={styles.sheet}>
+        <Pressable style={styles.dismissBackdrop} onPress={drag.dismiss} />
+        <Animated.View style={[styles.sheet, drag.dragStyle]}>
           {/* Top Drag Handle Indicator */}
-          <View style={styles.dragHandleContainer}>
+          <View {...drag.panHandlers} style={styles.dragHandleContainer}>
             <View style={styles.dragHandleBar} />
           </View>
 
           {/* Header */}
-          <View style={styles.header}>
+          <View {...drag.panHandlers} style={styles.header}>
             <View>
               <View style={styles.badgeRow}>
                 <Text style={styles.badgeIcon}>🛡️</Text>
-                <Text style={styles.badgeText}>DATA SOVEREIGNTY ENGINE</Text>
+                <Text style={styles.badgeText}>Backup and restore</Text>
               </View>
               <Text style={styles.title}>Cold Vault Backup & Restore</Text>
             </View>
 
-            <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
+            <Pressable onPress={drag.dismiss} style={styles.closeBtn} hitSlop={10}>
               <Text style={styles.closeText}>✕</Text>
             </Pressable>
           </View>
@@ -229,7 +234,7 @@ export function ColdVaultModal({
 
                 {exportResult ? (
                   <View style={styles.resultBox}>
-                    <Text style={styles.resultTitle}>✓ COLD VAULT READY FOR ARCHIVE</Text>
+                    <Text style={styles.resultTitle}>✓ Backup ready</Text>
                     <Text style={styles.resultMeta}>
                       Records: {exportResult.meta.transactionsCount} Transactions • {exportResult.meta.loansCount} Loans
                     </Text>
@@ -275,7 +280,7 @@ export function ColdVaultModal({
 
                 <View style={styles.inputGroup}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.label}>OR PASTE FILE CONTENTS:</Text>
+                    <Text style={styles.label}>Or paste the file contents</Text>
                     <Pressable onPress={handlePasteClipboard}>
                       <Text style={styles.linkText}>📋 Paste from Clipboard</Text>
                     </Pressable>
@@ -292,7 +297,7 @@ export function ColdVaultModal({
                 </View>
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label}>BACKUP PASSPHRASE:</Text>
+                  <Text style={styles.label}>Backup passphrase</Text>
                   <TextInput
                     value={pin}
                     onChangeText={setPin}
@@ -315,22 +320,22 @@ export function ColdVaultModal({
                     isProcessing && styles.btnDisabled,
                   ]}>
                   <Text style={styles.primaryBtnText}>
-                    {isProcessing ? 'DECRYPTING & RESTORING...' : '🔓 DECRYPT & RESTORE LEDGER'}
+                    {isProcessing ? 'DECRYPTING & RESTORING...' : '🔓 Restore backup'}
                   </Text>
                 </Pressable>
               </View>
             )}
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: palette.bgModalOverlay,
     justifyContent: 'flex-end',
   },
   dismissBackdrop: {
@@ -341,11 +346,14 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   sheet: {
-    backgroundColor: '#0A0D14',
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 560,
+    backgroundColor: palette.bgSurface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
+    borderColor: palette.brandBorder,
     height: '86%',
     maxHeight: '92%',
     flexDirection: 'column',
@@ -360,7 +368,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: palette.bgSubtle,
   },
   header: {
     flexDirection: 'row',
@@ -369,7 +377,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.three,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: palette.borderHairline,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -380,13 +388,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   badgeText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   title: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 20,
     fontWeight: '800',
     letterSpacing: 0.3,
@@ -395,12 +403,12 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeText: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -419,21 +427,21 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
   },
   tabBtnActive: {
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    borderColor: '#00F0FF',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   tabBtnText: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 13,
     fontWeight: '700',
   },
   tabBtnTextActive: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontWeight: '800',
   },
   scroll: {
@@ -447,20 +455,20 @@ const styles = StyleSheet.create({
     gap: Spacing.four,
   },
   infoBanner: {
-    backgroundColor: 'rgba(0, 240, 255, 0.04)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.2)',
+    borderColor: palette.brandBorder,
     borderRadius: 14,
     padding: 12,
     gap: 4,
   },
   infoTitle: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 13,
     fontWeight: '800',
   },
   infoSub: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 11.5,
     lineHeight: 16,
   },
@@ -473,24 +481,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
   linkText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 11.5,
     fontWeight: '700',
   },
   textInput: {
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: palette.borderHairline,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -499,21 +507,21 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   primaryBtn: {
-    backgroundColor: '#00F0FF',
+    backgroundColor: palette.brandPrimary,
     borderRadius: 14,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#00F0FF',
-    shadowOpacity: 0.3,
+    shadowColor: palette.shadowColor,
+    shadowOpacity: 0.1,
     shadowRadius: 10,
   },
   restoreBtn: {
-    backgroundColor: '#00E676',
-    shadowColor: '#00E676',
+    backgroundColor: palette.brandPrimary,
+    shadowColor: palette.shadowColor,
   },
   primaryBtnText: {
-    color: '#07090E',
+    color: palette.textInverse,
     fontSize: 13.5,
     fontWeight: '900',
     letterSpacing: 0.5,
@@ -526,31 +534,31 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   resultBox: {
-    backgroundColor: 'rgba(0, 230, 118, 0.06)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.3)',
+    borderColor: palette.brandBorder,
     borderRadius: 14,
     padding: 14,
     gap: 8,
   },
   resultTitle: {
-    color: '#00E676',
+    color: palette.incomePositive,
     fontSize: 13,
     fontWeight: '800',
   },
   resultMeta: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 11.5,
   },
   secondaryBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 10,
     paddingVertical: 8,
     alignItems: 'center',
   },
   secondaryBtnText: {
-    color: '#DCE4F0',
+    color: palette.textPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
-});
+}));

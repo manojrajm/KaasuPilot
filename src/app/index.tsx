@@ -1,8 +1,10 @@
+import { TabPage, useStage } from '@/components/ui/Presentation';
+import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, interpolate, Extrapolation } from 'react-native-reanimated';
+import { formatPaise } from '@/domain/money/format';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
-  Animated,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -41,15 +43,18 @@ export default function HomeScreen() {
   const safeAreaInsets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { palette } = useAppTheme();
-  const heroWidth = Math.min(width - Spacing.three * 2, MaxContentWidth, 420);
+  const gutter = width < 360 ? 16 : 20;
+  const heroWidth = Math.min(width - gutter * 2, MaxContentWidth);
   const { accounts, byId: accountsById } = useAccounts();
 
   const [showVideoModal, setShowVideoModal] = useState(false);
+  const stage = useStage();
   const [showAddModal, setShowAddModal] = useState(false);
   const [showSmsModal, setShowSmsModal] = useState(false);
   const [showSplitLedger, setShowSplitLedger] = useState(false);
   const [splitSmsTx, setSplitSmsTx] = useState<Transaction | null>(null);
   const [linkCreditTx, setLinkCreditTx] = useState<Transaction | null>(null);
+  const [originY, setOriginY] = useState<number>();
   const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null);
   const {
     openDebtors,
@@ -105,29 +110,22 @@ export default function HomeScreen() {
     dismissSms,
   } = useHomeDashboard();
 
-  const [fadeAnim] = useState(() => new Animated.Value(0));
-  const [slideAnim] = useState(() => new Animated.Value(12));
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [fadeAnim, slideAnim]);
-
   useEffect(() => {
     monthlyAutomationService.checkAndGenerateMonthlyReport().catch((err) => {
       console.warn('[Home] Monthly report automation error:', err);
     });
   }, []);
+
+  const reduced = useReducedMotion();
+  const heroTop = useSharedValue(0);
+  const distance = useSharedValue(0);
+  const scrollHome = useAnimatedScrollHandler((event) => {
+    distance.value = event.contentOffset.y - heroTop.value;
+  });
+  const balanceHeader = useAnimatedStyle(() => ({
+    opacity: reduced ? Number(distance.value >= 96)
+      : interpolate(distance.value, [64, 96], [0, 1], Extrapolation.CLAMP),
+  }));
 
   const handleAlertPress = useCallback(
     (alert: AlertItem) => {
@@ -151,7 +149,8 @@ export default function HomeScreen() {
   );
 
   const handleTransactionPress = useCallback(
-    (item: TransactionItem) => {
+    (item: TransactionItem, y: number) => {
+      setOriginY(y);
       const tx = recentTransactions.find((t) => t.id === item.id);
       if (tx) setSelectedDetailTx(tx);
     },
@@ -185,16 +184,12 @@ export default function HomeScreen() {
     }
   }, [markEmiPaid, nextEmi, palette.alertCrimson, palette.incomePositive]);
 
-  const handleAddManual = useCallback(() => {
-    setShowAddModal(true);
-  }, []);
-
   const handleVoiceEntry = useCallback(() => {
     setHudModal({
       visible: true,
       title: 'Voice entry',
       subtitle:
-        'Try saying: "Swiggy 250 for lunch" or "Salary credited 68,000". Voice recognition runs privately on your phone.',
+        'Voice entry is not available yet. Tap Add to enter an amount and a name.',
       icon: '🎙️',
       badge: 'Voice input',
       accentColor: palette.brandPrimary,
@@ -207,7 +202,7 @@ export default function HomeScreen() {
       visible: true,
       title: 'Receipt scanner',
       subtitle:
-        'Scan any paper bill or receipt to automatically fill in the merchant name, date, and total amount.',
+        'Receipt scanning is not available yet. Tap Add to record the merchant and total.',
       icon: '📸',
       badge: 'Receipt scan',
       accentColor: palette.brandPrimary,
@@ -216,15 +211,18 @@ export default function HomeScreen() {
   }, [palette.brandPrimary]);
 
   return (
-    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
+    <TabPage index={0} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
       {showVideoModal && (
         <VideoSplashOverlay onFinish={() => setShowVideoModal(false)} />
       )}
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={scrollHome}
+        scrollEventThrottle={16}
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
+          { paddingHorizontal: gutter },
           {
             paddingTop: Math.max(safeAreaInsets.top, Spacing.three),
             paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.four,
@@ -233,14 +231,7 @@ export default function HomeScreen() {
         nestedScrollEnabled={true}
         showsVerticalScrollIndicator={true}
         bounces={true}>
-        <Animated.View
-          style={[
-            styles.contentWrapper,
-            {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }],
-            },
-          ]}>
+        <View style={styles.contentWrapper}>
           <HomeTopBar
             userName={profile.name}
             onPressMenu={() => router.push('/profile')}
@@ -275,6 +266,8 @@ export default function HomeScreen() {
           />
 
           <SalaryBalanceHero
+            scrollDistance={distance}
+            onPosition={(y) => { heroTop.set(y); }}
             salaryCard={salaryCard}
             userName={profile.name}
             availablePaise={availablePaise}
@@ -290,15 +283,8 @@ export default function HomeScreen() {
             width={heroWidth}
           />
 
-          {spendingVelocity && salaryPaise > 0 ? (
-            <SpendingVelocityGauge
-              telemetry={spendingVelocity}
-              onPressDetails={() => router.push('/explore')}
-            />
-          ) : null}
-
           <QuickActionDock
-            onPressAddManual={handleAddManual}
+            onPressAddManual={(event) => { stage.remember(event); setShowAddModal(true); }}
             onPressVoice={handleVoiceEntry}
             onPressScan={handleScanOcr}
             onPressSms={() => setShowSmsModal(true)}
@@ -317,9 +303,18 @@ export default function HomeScreen() {
             onLinkCreditSms={(tx) => setLinkCreditTx(tx)}
             onOpenFullInbox={() => setShowSmsModal(true)}
             onOpenEditModal={(tx) => {
+              setOriginY(undefined);
               setSelectedDetailTx(tx);
             }}
           />
+
+          {spendingVelocity && salaryPaise > 0 ? (
+            <SpendingVelocityGauge
+              telemetry={spendingVelocity}
+              onPressDetails={() => router.push('/explore')}
+            />
+          ) : null}
+
 
           <FriendsReceivableCard
             totalReceivablePaise={totalReceivablePaise}
@@ -341,8 +336,22 @@ export default function HomeScreen() {
             onPressViewAll={() => router.push('/transactions')}
             onPressTransaction={handleTransactionPress}
           />
-        </Animated.View>
-      </ScrollView>
+        </View>
+      </Animated.ScrollView>
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.balanceBar, balanceHeader, {
+          backgroundColor: palette.bgSurface,
+          paddingTop: safeAreaInsets.top + 8,
+          borderBottomColor: palette.borderHairline,
+        }]}>
+        <Text style={{ color: palette.textSecondary }}>KasuPilot</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.balance, {
+          color: isOverspent ? palette.alertCrimson : palette.textPrimary,
+        }]}>{formatPaise(availablePaise)}</Text>
+      </Animated.View>
 
       <TeslaHudModal
         visible={hudModal.visible}
@@ -359,21 +368,18 @@ export default function HomeScreen() {
         visible={showAddModal}
         onClose={() => setShowAddModal(false)}
         onSave={async (data) => {
-          try {
-            await addTransaction({
-              ...data,
-              txnDate: new Date().toISOString(),
-              source: 'manual',
-              status: 'confirmed',
-            });
-          } catch (error) {
-            console.error('Failed to save transaction', error);
-          }
+          await addTransaction({
+            ...data,
+            txnDate: new Date().toISOString(),
+            source: 'manual',
+            status: 'confirmed',
+          });
         }}
       />
 
       <TransactionDetailModal
         visible={selectedDetailTx !== null}
+        originY={originY}
         transaction={selectedDetailTx}
         onClose={() => setSelectedDetailTx(null)}
         onDelete={async (id) => {
@@ -429,11 +435,19 @@ export default function HomeScreen() {
         openDebtors={openDebtors}
         onClose={() => setLinkCreditTx(null)}
       />
-    </View>
+    </TabPage>
   );
 }
 
 const styles = StyleSheet.create({
+  balanceBar: {
+    position: 'absolute', top: 0, left: 0, right: 0,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 20, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  balance: {
+    flexShrink: 1, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'],
+  },
   screenContainer: {
     flex: 1,
   },
@@ -442,11 +456,10 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     alignItems: 'center',
-    paddingHorizontal: Spacing.three,
   },
   contentWrapper: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: 14,
+    gap: 16,
   },
 });

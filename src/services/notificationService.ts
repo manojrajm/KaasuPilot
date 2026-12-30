@@ -1,4 +1,15 @@
-import * as Notifications from 'expo-notifications';
+import {
+  AndroidImportance,
+  AndroidNotificationPriority,
+  AndroidNotificationVisibility,
+  cancelAllScheduledNotificationsAsync,
+  getPermissionsAsync,
+  requestPermissionsAsync,
+  SchedulableTriggerInputTypes,
+  scheduleNotificationAsync,
+  setNotificationChannelAsync,
+  setNotificationHandler,
+} from 'expo-notifications';
 import { Platform } from 'react-native';
 import { loanRepo } from '@/data/repositories/loanRepo';
 import { formatPaise } from '@/domain/money/format';
@@ -6,7 +17,7 @@ import { Loan } from '@/domain/types';
 
 // Global handler configuration for foreground notifications
 try {
-  Notifications.setNotificationHandler({
+  setNotificationHandler({
     handleNotification: async () => ({
       shouldShowAlert: true,
       shouldPlaySound: true,
@@ -25,18 +36,18 @@ export const notificationService = {
    */
   async init(): Promise<void> {
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('emi-reminders', {
+      await setNotificationChannelAsync('emi-reminders', {
         name: 'EMI Due Alerts & Reminders',
-        importance: Notifications.AndroidImportance.MAX,
+        importance: AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#00F0FF',
         sound: 'default',
-        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
       });
 
-      await Notifications.setNotificationChannelAsync('telemetry-alerts', {
+      await setNotificationChannelAsync('telemetry-alerts', {
         name: 'Financial Telemetry & Spends',
-        importance: Notifications.AndroidImportance.HIGH,
+        importance: AndroidImportance.HIGH,
         sound: 'default',
         lightColor: '#FFB800',
       });
@@ -48,10 +59,10 @@ export const notificationService = {
    */
   async requestPermission(): Promise<boolean> {
     try {
-      const { status: existingStatus } = await Notifications.getPermissionsAsync();
+      const { status: existingStatus } = await getPermissionsAsync();
       let finalStatus = existingStatus;
       if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync({
+        const { status } = await requestPermissionsAsync({
           ios: {
             allowAlert: true,
             allowBadge: true,
@@ -72,7 +83,7 @@ export const notificationService = {
    */
   async hasPermission(): Promise<boolean> {
     try {
-      const { status } = await Notifications.getPermissionsAsync();
+      const { status } = await getPermissionsAsync();
       return status === 'granted';
     } catch {
       return false;
@@ -88,12 +99,12 @@ export const notificationService = {
 
     await this.init();
 
-    await Notifications.scheduleNotificationAsync({
+    await scheduleNotificationAsync({
       content: {
         title: '⚡ KasuPilot Push Telemetry Active',
         body: 'Native notification service operational! EMI alarms and financial reminders are active.',
         sound: true,
-        priority: Notifications.AndroidNotificationPriority.HIGH,
+        priority: AndroidNotificationPriority.HIGH,
         data: { type: 'test' },
       },
       trigger: null, // deliver immediately
@@ -123,12 +134,12 @@ export const notificationService = {
         : `💰 Credit Logged: ${formatPaise(details.amountPaise)}`;
       const body = `${details.merchant}${details.bank ? ` (${details.bank})` : ''} · Stored in Pending Review. Tap to confirm.`;
 
-      await Notifications.scheduleNotificationAsync({
+      await scheduleNotificationAsync({
         content: {
           title,
           body,
           sound: true,
-          priority: Notifications.AndroidNotificationPriority.MAX,
+          priority: AndroidNotificationPriority.MAX,
           data: { type: 'sms_transaction' },
         },
         trigger: null,
@@ -155,14 +166,14 @@ export const notificationService = {
 
       await this.init();
 
-      await Notifications.scheduleNotificationAsync({
+      await scheduleNotificationAsync({
         content: {
           title: `📊 Monthly Report Ready: ${monthLabel}`,
           body: `Your ${monthLabel} expense report (Spent: ${formatPaise(
             totalSpentPaise
           )}) with everyday subtotals has been generated. Tap to open.`,
           sound: true,
-          priority: Notifications.AndroidNotificationPriority.HIGH,
+          priority: AndroidNotificationPriority.HIGH,
           data: { type: 'monthly_report', monthLabel, fileUri },
         },
         trigger: null,
@@ -185,7 +196,7 @@ export const notificationService = {
     await this.init();
 
     // 1. Cancel previous EMI reminder alarms
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    await cancelAllScheduledNotificationsAsync();
 
     // 2. Fetch all active loans
     const loans = await loanRepo.getAll();
@@ -207,16 +218,16 @@ export const notificationService = {
         const tMinus3 = new Date(dueDate.getTime() - 3 * 86400000);
         tMinus3.setHours(9, 0, 0, 0);
         if (tMinus3 > now) {
-          await Notifications.scheduleNotificationAsync({
+          await scheduleNotificationAsync({
             content: {
               title: `⚡ 3 Days Left: ${loan.name} EMI`,
               body: `${formatPaise(loan.emiPaise)} is due on ${dueDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. Ensure sufficient balance.`,
               sound: true,
-              priority: Notifications.AndroidNotificationPriority.HIGH,
+              priority: AndroidNotificationPriority.HIGH,
               data: { loanId: loan.id, type: 'emi_t_minus_3' },
             },
             trigger: {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
+              type: SchedulableTriggerInputTypes.DATE,
               date: tMinus3,
               channelId: 'emi-reminders',
             },
@@ -228,16 +239,16 @@ export const notificationService = {
         const tMinus1 = new Date(dueDate.getTime() - 1 * 86400000);
         tMinus1.setHours(9, 0, 0, 0);
         if (tMinus1 > now) {
-          await Notifications.scheduleNotificationAsync({
+          await scheduleNotificationAsync({
             content: {
               title: `⚠️ Tomorrow: ${loan.name} EMI Due`,
               body: `${formatPaise(loan.emiPaise)} due tomorrow! Maintain balance to avoid late payment penalty.`,
               sound: true,
-              priority: Notifications.AndroidNotificationPriority.MAX,
+              priority: AndroidNotificationPriority.MAX,
               data: { loanId: loan.id, type: 'emi_t_minus_1' },
             },
             trigger: {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
+              type: SchedulableTriggerInputTypes.DATE,
               date: tMinus1,
               channelId: 'emi-reminders',
             },
@@ -247,16 +258,16 @@ export const notificationService = {
 
         // T-0 Day Reminder (at 8:30 AM)
         if (dueDate > now) {
-          await Notifications.scheduleNotificationAsync({
+          await scheduleNotificationAsync({
             content: {
               title: `🚨 Today: ${loan.name} EMI Due`,
               body: `${formatPaise(loan.emiPaise)} will be debited today. Tap to record and reconcile ledger.`,
               sound: true,
-              priority: Notifications.AndroidNotificationPriority.MAX,
+              priority: AndroidNotificationPriority.MAX,
               data: { loanId: loan.id, type: 'emi_due_today' },
             },
             trigger: {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
+              type: SchedulableTriggerInputTypes.DATE,
               date: dueDate,
               channelId: 'emi-reminders',
             },

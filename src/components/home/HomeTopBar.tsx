@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Lock, PieChart, Settings } from 'lucide-react-native';
 
@@ -44,11 +45,11 @@ export function HomeTopBar({
           ]}
           contentFit="cover"
         />
-        <View>
-          <Text style={[styles.greetingText, { color: palette.textSecondary }]}>
+        <View style={{ flexShrink: 1 }}>
+          <Text numberOfLines={1} style={[styles.greetingText, { color: palette.textSecondary }]}>
             {getGreeting()}{firstName ? `, ${firstName}` : ''}
           </Text>
-          <Text style={[styles.brandTitle, { color: palette.textPrimary }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.brandTitle, { color: palette.textPrimary }]}>
             KasuPilot
           </Text>
         </View>
@@ -58,7 +59,7 @@ export function HomeTopBar({
         {onPressAnalytics ? (
           <Pressable
             onPress={onPressAnalytics}
-            hitSlop={8}
+            hitSlop={4}
             accessibilityLabel="Monthly insights"
             style={({ pressed }) => [
               styles.iconButton,
@@ -74,7 +75,7 @@ export function HomeTopBar({
 
         <Pressable
           onPress={onPressLock}
-          hitSlop={8}
+          hitSlop={4}
           accessibilityLabel="App security"
           style={({ pressed }) => [
             styles.iconButton,
@@ -89,7 +90,7 @@ export function HomeTopBar({
 
         <Pressable
           onPress={onPressSettings}
-          hitSlop={8}
+          hitSlop={4}
           accessibilityLabel="Profile and settings"
           style={({ pressed }) => [
             styles.iconButton,
@@ -115,6 +116,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   leftBrand: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -134,19 +136,19 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   brandTitle: {
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: '700',
     letterSpacing: -0.4,
   },
   rightActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   iconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

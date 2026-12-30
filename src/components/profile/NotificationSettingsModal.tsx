@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import { useSheetDrag } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
+import { themedStyles } from '@/hooks/useAppTheme';
+import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Alert,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,17 +25,18 @@ export function NotificationSettingsModal({
   visible,
   onClose,
 }: NotificationSettingsModalProps) {
+  const styles = useStyles();
+  const drag = useSheetDrag(onClose);
   const insets = useSafeAreaInsets();
   const [hasPermission, setHasPermission] = useState<boolean>(false);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [lastActionResult, setLastActionResult] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (visible) {
-      notificationService.hasPermission().then(setHasPermission);
-      setLastActionResult(null);
-    }
-  }, [visible]);
+  const prepare = () => {
+    drag.prepare();
+    setLastActionResult(null);
+    notificationService.hasPermission().then(setHasPermission);
+  };
 
   const handleRequestPermission = async () => {
     setIsProcessing(true);
@@ -70,26 +74,26 @@ export function NotificationSettingsModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="none" transparent onShow={prepare} onRequestClose={drag.dismiss}>
       <View style={styles.overlay}>
-        <Pressable style={styles.dismissBackdrop} onPress={onClose} />
-        <View style={styles.sheet}>
+        <Pressable style={styles.dismissBackdrop} onPress={drag.dismiss} />
+        <Animated.View style={[styles.sheet, drag.dragStyle]}>
           {/* Top Drag Handle */}
-          <View style={styles.dragHandleContainer}>
+          <View {...drag.panHandlers} style={styles.dragHandleContainer}>
             <View style={styles.dragHandleBar} />
           </View>
 
           {/* Header */}
-          <View style={styles.header}>
+          <View {...drag.panHandlers} style={styles.header}>
             <View>
               <View style={styles.badgeRow}>
                 <Text style={styles.badgeIcon}>🔔</Text>
-                <Text style={styles.badgeText}>HARDWARE NOTIFICATION TELEMETRY</Text>
+                <Text style={styles.badgeText}>Notifications</Text>
               </View>
               <Text style={styles.title}>Native Push Reminders</Text>
             </View>
 
-            <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
+            <Pressable onPress={drag.dismiss} style={styles.closeBtn} hitSlop={10}>
               <Text style={styles.closeText}>✕</Text>
             </Pressable>
           </View>
@@ -106,11 +110,11 @@ export function NotificationSettingsModal({
                 <View style={styles.statusLeft}>
                   <View style={[styles.statusDot, { backgroundColor: hasPermission ? '#00E676' : '#FFB800' }]} />
                   <Text style={styles.statusTitle}>
-                    {hasPermission ? 'NOTIFICATIONS ARMED' : 'PERMISSION REQUIRED'}
+                    {hasPermission ? 'NOTIFICATIONS ARMED' : 'Permission required'}
                   </Text>
                 </View>
                 <Text style={[styles.statusBadge, { color: hasPermission ? '#00E676' : '#FFB800' }]}>
-                  {hasPermission ? 'ACTIVE' : 'INACTIVE'}
+                  {hasPermission ? 'ACTIVE' : 'Inactive'}
                 </Text>
               </View>
 
@@ -124,7 +128,7 @@ export function NotificationSettingsModal({
                 <Pressable
                   onPress={handleRequestPermission}
                   style={styles.enableBtn}>
-                  <Text style={styles.enableBtnText}>ALLOW PUSH NOTIFICATIONS</Text>
+                  <Text style={styles.enableBtnText}>Allow notifications</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -140,7 +144,7 @@ export function NotificationSettingsModal({
                 <View style={styles.actionBtnLeft}>
                   <Text style={styles.actionBtnIcon}>🔔</Text>
                   <View>
-                    <Text style={styles.actionBtnTitle}>SEND INSTANT TEST PUSH</Text>
+                    <Text style={styles.actionBtnTitle}>Send test notification</Text>
                     <Text style={styles.actionBtnSub}>Verifies vibration, sound & lock-screen banner</Text>
                   </View>
                 </View>
@@ -154,7 +158,7 @@ export function NotificationSettingsModal({
                 <View style={styles.actionBtnLeft}>
                   <Text style={styles.actionBtnIcon}>🔄</Text>
                   <View>
-                    <Text style={styles.actionBtnTitle}>RE-ARM ALL EMI REMINDERS</Text>
+                    <Text style={styles.actionBtnTitle}>Refresh EMI reminders</Text>
                     <Text style={styles.actionBtnSub}>Recalculates upcoming dates & sets local alarms</Text>
                   </View>
                 </View>
@@ -204,16 +208,16 @@ export function NotificationSettingsModal({
               </View>
             </View>
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: palette.bgModalOverlay,
     justifyContent: 'flex-end',
   },
   dismissBackdrop: {
@@ -224,11 +228,14 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   sheet: {
-    backgroundColor: '#0A0D14',
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 560,
+    backgroundColor: palette.bgSurface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
+    borderColor: palette.brandBorder,
     height: '86%',
     maxHeight: '92%',
     flexDirection: 'column',
@@ -243,7 +250,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: palette.bgSubtle,
   },
   header: {
     flexDirection: 'row',
@@ -252,7 +259,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.three,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: palette.borderHairline,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -263,13 +270,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   badgeText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   title: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 20,
     fontWeight: '800',
     letterSpacing: 0.3,
@@ -278,12 +285,12 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeText: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -296,10 +303,10 @@ const styles = StyleSheet.create({
     gap: Spacing.four,
   },
   statusCard: {
-    backgroundColor: '#0F1420',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     padding: 14,
     gap: 8,
   },
@@ -319,7 +326,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   statusTitle: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 12.5,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -330,19 +337,19 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   statusSub: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 11.5,
     lineHeight: 16,
   },
   enableBtn: {
-    backgroundColor: '#00F0FF',
+    backgroundColor: palette.brandPrimary,
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: 'center',
     marginTop: 4,
   },
   enableBtnText: {
-    color: '#07090E',
+    color: palette.textInverse,
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.4,
@@ -351,7 +358,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionLabel: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 10.5,
     fontWeight: '800',
     letterSpacing: 0.8,
@@ -360,10 +367,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0F1420',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     padding: 12,
   },
   actionBtnLeft: {
@@ -376,37 +383,37 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   actionBtnTitle: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 12.5,
     fontWeight: '800',
   },
   actionBtnSub: {
-    color: '#5A667D',
+    color: palette.textMuted,
     fontSize: 11,
   },
   chevron: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 18,
     fontWeight: '700',
   },
   feedbackBox: {
-    backgroundColor: 'rgba(0, 230, 118, 0.08)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.3)',
+    borderColor: palette.brandBorder,
     borderRadius: 12,
     padding: 12,
   },
   feedbackText: {
-    color: '#00E676',
+    color: palette.incomePositive,
     fontSize: 11.5,
     lineHeight: 16,
     fontWeight: '600',
   },
   protocolContainer: {
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: palette.borderHairline,
     padding: 14,
     gap: 12,
   },
@@ -425,13 +432,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tierTitle: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 11.5,
     fontWeight: '800',
     letterSpacing: 0.4,
   },
   tierDesc: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 11,
     lineHeight: 15,
   },
@@ -439,4 +446,4 @@ const styles = StyleSheet.create({
     opacity: 0.8,
     transform: [{ scale: 0.98 }],
   },
-});
+}));

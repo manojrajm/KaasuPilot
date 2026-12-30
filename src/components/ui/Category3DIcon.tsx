@@ -1,5 +1,7 @@
+import { useAppTheme } from '@/hooks/useAppTheme';
+import Animated, { useAnimatedStyle, useReducedMotion, withTiming, withSequence } from 'react-native-reanimated';
 import React from 'react';
-import { StyleSheet, Text, View, Platform } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 interface Category3DIconProps {
   emoji: string;
@@ -16,21 +18,35 @@ export function Category3DIcon({
   size = 46,
   selected = false,
 }: Category3DIconProps) {
+  const { experience, palette } = useAppTheme();
+  const reduceMotion = useReducedMotion();
+  const reduced = reduceMotion || !experience.threeVaultEnabled;
+  const lift = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: withTiming(selected && !reduced ? -3 : 0, { duration: 140 }) },
+      { rotateZ: selected && !reduced
+        ? withSequence(withTiming('-4deg', { duration: 80 }), withTiming('0deg', { duration: 140 }))
+        : '0deg' },
+    ],
+  }));
   const borderRadius = Math.round(size * 0.34);
   const primaryColor = gradientColors?.[0] || color;
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.iconContainer,
+        lift,
         {
           width: size,
           height: size,
           borderRadius,
           backgroundColor: primaryColor,
-          borderColor: selected ? '#FFB800' : 'rgba(255, 255, 255, 0.25)',
+          borderColor: selected ? palette.brandPrimary : 'rgba(255, 255, 255, 0.25)',
           borderWidth: selected ? 2.5 : 1,
           shadowColor: primaryColor,
+          elevation: selected ? 4 : 0,
+          shadowOpacity: selected ? 0.18 : 0,
         },
       ]}>
       {/* 3D Specular Highlight (Simulating overhead glass reflection) */}
@@ -76,12 +92,13 @@ export function Category3DIcon({
           style={[
             styles.selectionRing,
             {
+              borderColor: palette.brandPrimary,
               borderRadius: borderRadius + 4,
             },
           ]}
         />
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -92,15 +109,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
     shadowRadius: 10,
-    elevation: 8,
   },
   specularShine: {
     position: 'absolute',
     top: 0,
     left: '15%',
-    backgroundColor: 'rgba(255, 255, 255, 0.35)',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     borderBottomLeftRadius: 10,
     borderBottomRightRadius: 10,
   },
@@ -109,7 +124,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: 'rgba(0, 0, 0, 0.12)',
   },
   emojiText: {
     zIndex: 10,
@@ -120,7 +135,6 @@ const styles = StyleSheet.create({
   selectionRing: {
     ...StyleSheet.absoluteFill,
     borderWidth: 2,
-    borderColor: '#FFB800',
-    backgroundColor: 'rgba(255, 184, 0, 0.1)',
+    backgroundColor: 'rgba(49, 91, 216, 0.08)',
   },
 });

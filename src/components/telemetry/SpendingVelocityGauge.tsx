@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SpendingVelocityTelemetry } from '@/domain/budget/spendingVelocity';
 import { formatPaise } from '@/domain/money/format';

@@ -1,11 +1,13 @@
+import { sheetIn } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
 import React, { useMemo, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -24,6 +26,7 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import { OpenDebtorItem } from '@/hooks/useSplits';
 
 interface LinkSplitRepaymentModalProps {
+  nested?: boolean;
   visible: boolean;
   creditTxn: Transaction | null;
   accountName?: string;
@@ -33,6 +36,7 @@ interface LinkSplitRepaymentModalProps {
 }
 
 export function LinkSplitRepaymentModal({
+  nested = false,
   visible,
   creditTxn,
   accountName,
@@ -132,16 +136,16 @@ export function LinkSplitRepaymentModal({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="none"
       statusBarTranslucent
       onRequestClose={resetAndClose}>
       <View style={styles.overlay}>
         <Pressable
-          style={[styles.backdrop, { backgroundColor: palette.bgModalOverlay }]}
+          style={[styles.backdrop, { backgroundColor: nested ? "transparent" : palette.bgModalOverlay }]}
           onPress={resetAndClose}
         />
 
-        <View
+        <Animated.View entering={sheetIn}
           style={[
             styles.sheet,
             {
@@ -305,7 +309,7 @@ export function LinkSplitRepaymentModal({
                 : `Settle ${appliedCount} split${appliedCount === 1 ? '' : 's'} with ${formatPaise(fifo.totalAppliedPaise)}`}
             </Text>
           </Pressable>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

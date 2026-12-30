@@ -1,10 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import Animated, { useAnimatedProps, withTiming } from 'react-native-reanimated';
+import React, { useMemo } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
-  Animated,
-  Easing,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
@@ -36,7 +35,7 @@ interface SegmentItem {
 }
 
 const CHART_PALETTE = [
-  '#0F766E', // Deep Teal
+  '#315BD8', // Blue
   '#D97706', // Warm Amber
   '#4F46E5', // Indigo
   '#059669', // Emerald
@@ -45,8 +44,32 @@ const CHART_PALETTE = [
 
 const SVG_SIZE = 134;
 const STROKE_WIDTH = 18;
-const RADIUS = (SVG_SIZE - STROKE_WIDTH) / 2;
+const RADIUS = (SVG_SIZE - STROKE_WIDTH) / 2 - 4;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+function DonutArc({ segment, selected }: { segment: SegmentItem; selected?: string }) {
+  const active = selected === segment.id;
+  const angle = (-segment.strokeDashoffset / CIRCUMFERENCE + segment.percentage / 200) * 2 * Math.PI;
+  const props = useAnimatedProps(() => ({
+    cx: withTiming(SVG_SIZE / 2 + (active ? 3 * Math.cos(angle) : 0), { duration: 180 }),
+    cy: withTiming(SVG_SIZE / 2 + (active ? 3 * Math.sin(angle) : 0), { duration: 180 }),
+    opacity: withTiming(!selected || active ? 1 : 0.35, { duration: 160 }),
+  }));
+  return (
+    <AnimatedCircle
+      animatedProps={props}
+      r={RADIUS}
+      stroke={segment.color}
+      strokeWidth={STROKE_WIDTH}
+      strokeDasharray={segment.strokeDasharray}
+      strokeDashoffset={segment.strokeDashoffset}
+      strokeLinecap="round"
+      fill="none"
+    />
+  );
+}
 
 export function SpendingDonutCard({
   transactions,
@@ -58,10 +81,6 @@ export function SpendingDonutCard({
 }: SpendingDonutCardProps) {
   const { palette } = useAppTheme();
   const { allCategories } = useCategories();
-
-  const [sweepAnim] = useState(() => new Animated.Value(0));
-  const [scaleAnim] = useState(() => new Animated.Value(0.95));
-  const [fadeAnim] = useState(() => new Animated.Value(0));
 
   const targetTxns = useMemo(
     () =>
@@ -150,37 +169,6 @@ export function SpendingDonutCard({
     return { totalPaise: total, segments: computedSegments };
   }, [targetTxns, allCategories]);
 
-  useEffect(() => {
-    sweepAnim.setValue(0);
-    scaleAnim.setValue(0.95);
-    fadeAnim.setValue(0);
-
-    Animated.parallel([
-      Animated.timing(sweepAnim, {
-        toValue: 1,
-        duration: 500,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnim, {
-        toValue: 1,
-        duration: 420,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [mode, targetTxns.length, sweepAnim, scaleAnim, fadeAnim]);
-
-  const rotationInterpolate = sweepAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['-90deg', '0deg'],
-  });
-
   return (
     <View
       style={[
@@ -242,13 +230,7 @@ export function SpendingDonutCard({
       <View style={styles.contentRow}>
         <View style={styles.donutContainer}>
           {totalPaise > 0 ? (
-            <Animated.View
-              style={{
-                width: SVG_SIZE,
-                height: SVG_SIZE,
-                opacity: fadeAnim,
-                transform: [{ scale: scaleAnim }, { rotate: rotationInterpolate }],
-              }}>
+            <View>
               <Svg width={SVG_SIZE} height={SVG_SIZE} viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`}>
                 <G rotation="-90" origin={`${SVG_SIZE / 2}, ${SVG_SIZE / 2}`}>
                   <Circle
@@ -260,27 +242,12 @@ export function SpendingDonutCard({
                     fill="none"
                   />
 
-                  {segments.map((seg) => {
-                    const isSelected = selectedCategoryId === seg.id;
-                    return (
-                      <Circle
-                        key={seg.id}
-                        cx={SVG_SIZE / 2}
-                        cy={SVG_SIZE / 2}
-                        r={RADIUS}
-                        stroke={seg.color}
-                        strokeWidth={isSelected ? STROKE_WIDTH + 3 : STROKE_WIDTH}
-                        strokeDasharray={seg.strokeDasharray}
-                        strokeDashoffset={seg.strokeDashoffset}
-                        strokeLinecap="round"
-                        fill="none"
-                        opacity={!selectedCategoryId || isSelected ? 1 : 0.35}
-                      />
-                    );
-                  })}
+                  {segments.map((segment) => (
+                    <DonutArc key={segment.id} segment={segment} selected={selectedCategoryId} />
+                  ))}
                 </G>
               </Svg>
-            </Animated.View>
+            </View>
           ) : (
             <View style={{ width: SVG_SIZE, height: SVG_SIZE }}>
               <Svg width={SVG_SIZE} height={SVG_SIZE} viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`}>

@@ -1,4 +1,6 @@
+import { themedStyles } from '@/hooks/useAppTheme';
 import React from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   ActivityIndicator,
   KeyboardTypeOptions,
@@ -6,7 +8,6 @@ import {
   ScrollView,
   StyleProp,
   StyleSheet,
-  Text,
   TextInput,
   View,
   ViewStyle,
@@ -51,6 +52,7 @@ export function Field({
   multiline = false,
   style,
 }: FieldProps) {
+  const styles = useStyles();
   const hasError = !!error;
 
   return (
@@ -128,6 +130,7 @@ export function ChipGroup<T extends string | number | boolean>({
   scrollable = false,
   style,
 }: ChipGroupProps<T>) {
+  const styles = useStyles();
   const content = (
     <View style={styles.chipsWrap}>
       {options.map((opt) => {
@@ -155,7 +158,6 @@ export function ChipGroup<T extends string | number | boolean>({
               style={[
                 styles.chipText,
                 isSelected && styles.chipTextSelected,
-                isSelected && opt.color ? { color: '#FFFFFF' } : undefined,
               ]}>
               {opt.label}
             </Text>
@@ -206,6 +208,7 @@ export function PrimaryButton({
   icon,
   style,
 }: PrimaryButtonProps) {
+  const styles = useStyles();
   const isDanger = tone === 'danger';
   const isAccent = tone === 'accent';
   const isGhost = tone === 'ghost';
@@ -250,7 +253,7 @@ export function PrimaryButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   fieldContainer: {
     gap: 6,
     width: '100%',
@@ -264,28 +267,28 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8A96AD',
-    letterSpacing: 1,
+    color: palette.textSecondary,
+    letterSpacing: 0.2,
     textTransform: 'uppercase',
   },
   charCount: {
     fontSize: 9.5,
-    color: '#5A667D',
+    color: palette.textMuted,
     fontWeight: '600',
   },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 14,
     borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     paddingHorizontal: 14,
     minHeight: 48,
   },
   inputBoxError: {
-    borderColor: '#FF6B61',
-    backgroundColor: 'rgba(255, 107, 97, 0.06)',
+    borderColor: palette.alertCrimson,
+    backgroundColor: palette.alertSoft,
   },
   inputBoxDisabled: {
     opacity: 0.6,
@@ -293,18 +296,18 @@ const styles = StyleSheet.create({
   prefixText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     marginRight: 6,
   },
   suffixText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8A96AD',
+    color: palette.textSecondary,
     marginLeft: 6,
   },
   textInput: {
     flex: 1,
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 14.5,
     fontWeight: '600',
     paddingVertical: 12,
@@ -319,15 +322,15 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   hintText: {
-    fontSize: 11,
-    color: '#65738E',
+    fontSize: 13,
+    color: palette.textMuted,
     paddingHorizontal: 4,
     lineHeight: 15,
   },
   errorText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FF6B61',
+    color: palette.alertCrimson,
     paddingHorizontal: 4,
   },
   chipsWrap: {
@@ -345,13 +348,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 12,
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
   },
   chipSelected: {
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    borderColor: '#00F0FF',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   chipColorDot: {
     width: 8,
@@ -360,21 +363,21 @@ const styles = StyleSheet.create({
   },
   chipColorDotActive: {
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
+    shadowOpacity: 0.1,
     shadowRadius: 6,
   },
   chipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8A96AD',
+    color: palette.textSecondary,
   },
   chipTextSelected: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontWeight: '800',
   },
   chipSubtitle: {
     fontSize: 9.5,
-    color: '#65738E',
+    color: palette.textMuted,
   },
   btnBase: {
     minHeight: 48,
@@ -385,30 +388,30 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   btnPrimary: {
-    backgroundColor: '#FFD700',
-    shadowColor: '#FFD700',
+    backgroundColor: palette.brandPrimary,
+    shadowColor: palette.shadowColor,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 10,
     elevation: 4,
   },
   btnAccent: {
-    backgroundColor: '#00F0FF',
-    shadowColor: '#00F0FF',
+    backgroundColor: palette.brandPrimary,
+    shadowColor: palette.shadowColor,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.1,
     shadowRadius: 10,
     elevation: 4,
   },
   btnDanger: {
-    backgroundColor: '#E53935',
+    backgroundColor: palette.alertCrimson,
     borderWidth: 1,
-    borderColor: '#FF6B61',
+    borderColor: palette.alertCrimson,
   },
   btnGhost: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: palette.borderHairline,
   },
   btnDisabled: {
     opacity: 0.45,
@@ -434,15 +437,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   btnTextDark: {
-    color: '#07090E',
+    color: palette.textInverse,
   },
   btnTextLight: {
-    color: '#FFFFFF',
+    color: palette.textInverse,
   },
   btnTextGhost: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
   },
   btnTextDisabled: {
-    color: '#5A667D',
+    color: palette.textMuted,
   },
-});
+}));

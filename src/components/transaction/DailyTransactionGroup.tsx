@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { StyleSheet, View } from 'react-native';
 
 import { TransactionCard } from '@/components/transaction/TransactionCard';
 import { formatPaise } from '@/domain/money/format';
@@ -10,7 +11,7 @@ interface DailyTransactionGroupProps {
   dateTitle: string;
   transactions: Transaction[];
   accountsById: Record<string, Account>;
-  onPressTransaction: (tx: Transaction) => void;
+  onPressTransaction: (tx: Transaction, originY: number) => void;
 }
 
 export function DailyTransactionGroup({
@@ -78,7 +79,7 @@ export function DailyTransactionGroup({
             key={tx.id}
             transaction={tx}
             accountName={accountsById[tx.accountId]?.name}
-            onPress={() => onPressTransaction(tx)}
+            onPress={(originY) => onPressTransaction(tx, originY)}
             isLastInGroup={idx === transactions.length - 1}
           />
         ))}

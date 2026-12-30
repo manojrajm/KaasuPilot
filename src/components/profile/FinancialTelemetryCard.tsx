@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Calendar, CreditCard, Globe, IndianRupee } from 'lucide-react-native';
 
 import { formatPaise } from '@/domain/money/format';

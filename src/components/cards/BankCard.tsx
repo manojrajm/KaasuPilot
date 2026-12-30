@@ -1,11 +1,15 @@
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { useCardOrigin } from './CardTransition';
+import { MotionButton } from '@/components/ui/Motion';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
+  useReducedMotion,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -94,7 +98,7 @@ export function BankCard({
   fullNumber,
   expiry,
   cvv,
-  flipped = false,
+  flipped,
   centerLabel,
   centerValue,
   centerValueColor,
@@ -104,12 +108,23 @@ export function BankCard({
   const theme = themeFor(bank, kind);
   const height = width / ASPECT;
   const unit = width / 320;
+  const rememberOrigin = useCardOrigin();
+  const { experience } = useAppTheme();
+  const reduced = useReducedMotion();
+  const dimensional = experience.threeVaultEnabled && !reduced;
   const flip = useSharedValue(flipped ? 1 : 0);
 
   useEffect(() => {
-    flip.value = withTiming(flipped ? 1 : 0, { duration: 520, easing: Easing.inOut(Easing.cubic) });
-  }, [flipped, flip]);
+    flip.value = withTiming(flipped ? 1 : 0, { duration: dimensional ? 460 : 0, easing: Easing.inOut(Easing.cubic) });
+  }, [flipped, flip, dimensional]);
 
+  const edge = useAnimatedStyle(() => ({
+    opacity: dimensional ? Math.pow(Math.sin(flip.value * Math.PI), 14) : 0,
+  }));
+  const glint = useAnimatedStyle(() => ({
+    opacity: dimensional ? Math.sin(flip.value * Math.PI) * 0.34 : 0,
+    transform: [{ translateX: width * (flip.value * 1.5 - 0.3) }, { rotateZ: '18deg' }],
+  }));
   const frontStyle = useAnimatedStyle(() => ({
     transform: [{ perspective: 1200 }, { rotateY: `${interpolate(flip.value, [0, 1], [0, 180])}deg` }],
     opacity: flip.value < 0.5 ? 1 : 0,
@@ -154,14 +169,34 @@ export function BankCard({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
+      {dimensional && (
+        <Animated.View style={[styles.glint, glint]}>
+          <LinearGradient style={StyleSheet.absoluteFill}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+            colors={['transparent', '#FFFFFF', 'transparent']} />
+        </Animated.View>
+      )}
       {children}
     </LinearGradient>
   );
 
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={{ width, height }} accessibilityRole={onPress ? 'button' : undefined}>
+    <MotionButton
+      hitSlop={0}
+      onPress={(event) => {
+        if (flipped === undefined) rememberOrigin(event, width, height);
+        onPress?.();
+      }}
+      disabled={!onPress}
+      style={{ width, height }}
+      accessibilityRole={onPress ? 'button' : undefined}>
+      <Animated.View pointerEvents="none" style={[styles.edge, edge]} />
       {/* FRONT */}
-      <Animated.View style={[StyleSheet.absoluteFill, styles.backface, frontStyle]}>
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden={!!flipped}
+        importantForAccessibility={flipped ? "no-hide-descendants" : "auto"}
+        style={[StyleSheet.absoluteFill, styles.backface, frontStyle]}>
         {shell(
           <View style={[styles.inner, { padding: 18 * unit }]}>
             <View style={styles.topRow}>
@@ -220,7 +255,11 @@ export function BankCard({
       </Animated.View>
 
       {/* BACK */}
-      <Animated.View style={[StyleSheet.absoluteFill, styles.backface, backStyle]}>
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden={!flipped}
+        importantForAccessibility={flipped ? "auto" : "no-hide-descendants"}
+        style={[StyleSheet.absoluteFill, styles.backface, backStyle]}>
         {shell(
           <View style={{ flex: 1 }}>
             <View style={[styles.stripe, { height: 40 * unit, marginTop: 22 * unit }]} />
@@ -244,11 +283,16 @@ export function BankCard({
           </View>
         )}
       </Animated.View>
-    </Pressable>
+    </MotionButton>
   );
 }
 
 const styles = StyleSheet.create({
+  edge: {
+    position: 'absolute', top: 0, bottom: 0, left: '50%',
+    width: 2, borderRadius: 1, backgroundColor: '#A4B6D5',
+  },
+  glint: { position: 'absolute', width: '28%', top: '-20%', height: '140%' },
   face: {
     overflow: 'hidden',
     shadowColor: '#000',

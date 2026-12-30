@@ -1,5 +1,7 @@
+import { themedStyles } from '@/hooks/useAppTheme';
 import React, { useState, useMemo } from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { StyleSheet, View, Pressable } from 'react-native';
 import { DueCalendarEvent } from '@/domain/types';
 import { formatPaise } from '@/domain/money/format';
 
@@ -26,6 +28,7 @@ export function DueDatesCalendar({
   onNextMonth,
   onMarkPaid,
 }: DueDatesCalendarProps) {
+  const styles = useStyles();
   const today = new Date();
   const isCurrentMonth =
     today.getFullYear() === selectedYear && today.getMonth() === selectedMonthIndex;
@@ -94,7 +97,7 @@ export function DueDatesCalendar({
         {/* Monthly Outflow Metrics Pod */}
         <View style={styles.metricsPod}>
           <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>TOTAL DUE</Text>
+            <Text style={styles.metricLabel}>Total due</Text>
             <Text style={styles.metricValue}>
               {formatPaise(monthlyMetrics.totalOutflow)}
             </Text>
@@ -103,7 +106,7 @@ export function DueDatesCalendar({
           <View style={styles.metricDivider} />
 
           <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>REMAINING</Text>
+            <Text style={styles.metricLabel}>Remaining</Text>
             <Text style={[styles.metricValue, styles.pendingValue]}>
               {formatPaise(monthlyMetrics.pendingOutflow)}
             </Text>
@@ -112,7 +115,7 @@ export function DueDatesCalendar({
           <View style={styles.metricDivider} />
 
           <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>PAID</Text>
+            <Text style={styles.metricLabel}>Paid</Text>
             <Text style={[styles.metricValue, styles.paidValue]}>
               {formatPaise(monthlyMetrics.paidOutflow)}
             </Text>
@@ -289,17 +292,17 @@ export function DueDatesCalendar({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   calendarContainer: {
     gap: 14,
     width: '100%',
   },
   headerBar: {
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     gap: 14,
   },
   monthSelector: {
@@ -311,15 +314,15 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
   },
   navArrowText: {
     fontSize: 13,
-    color: '#FFB800',
+    color: palette.brandPrimary,
     fontWeight: '800',
   },
   monthTextContainer: {
@@ -329,25 +332,25 @@ const styles = StyleSheet.create({
   monthTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: 0.8,
   },
   monthSubtitle: {
     fontSize: 9.5,
     fontWeight: '700',
-    color: '#65738E',
+    color: palette.textMuted,
     letterSpacing: 0.8,
   },
   metricsPod: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderRadius: 14,
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: palette.borderHairline,
   },
   metricItem: {
     flex: 1,
@@ -357,44 +360,44 @@ const styles = StyleSheet.create({
   metricDivider: {
     width: 1,
     height: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: palette.bgSubtle,
   },
   metricLabel: {
     fontSize: 8.5,
     fontWeight: '800',
-    color: '#65738E',
+    color: palette.textMuted,
     letterSpacing: 0.8,
   },
   metricValue: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   pendingValue: {
-    color: '#FFB800',
+    color: palette.brandPrimary,
   },
   paidValue: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   matrixContainer: {
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     gap: 12,
   },
   weekdayRow: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: palette.borderHairline,
     paddingBottom: 8,
   },
   weekdayText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#65738E',
+    color: palette.textMuted,
     width: 38,
     textAlign: 'center',
     letterSpacing: 0.5,
@@ -411,7 +414,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
     borderColor: 'transparent',
     gap: 4,
@@ -421,29 +424,29 @@ const styles = StyleSheet.create({
     height: 48,
   },
   daySlotToday: {
-    borderColor: '#00F0FF',
-    backgroundColor: 'rgba(0, 240, 255, 0.08)',
+    borderColor: palette.brandPrimary,
+    backgroundColor: palette.brandSoft,
   },
   daySlotSelected: {
-    backgroundColor: 'rgba(255, 184, 0, 0.18)',
-    borderColor: '#FFB800',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
     borderWidth: 1.5,
   },
   daySlotWithDues: {
-    backgroundColor: 'rgba(255, 59, 48, 0.06)',
-    borderColor: 'rgba(255, 59, 48, 0.3)',
+    backgroundColor: palette.alertSoft,
+    borderColor: palette.brandBorder,
   },
   dayNumberText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#8E9BB0',
+    color: palette.textSecondary,
   },
   dayNumberToday: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontWeight: '900',
   },
   dayNumberSelected: {
-    color: '#FFB800',
+    color: palette.brandPrimary,
     fontWeight: '900',
   },
   dotsRow: {
@@ -459,19 +462,19 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#FF3B30',
+    backgroundColor: palette.alertCrimson,
   },
   dotCard: {
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#FFB800',
+    backgroundColor: palette.brandPrimary,
   },
   dotPaid: {
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#00E676',
+    backgroundColor: palette.brandPrimary,
   },
   legendRow: {
     flexDirection: 'row',
@@ -479,7 +482,7 @@ const styles = StyleSheet.create({
     gap: 18,
     paddingTop: 4,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+    borderTopColor: palette.borderHairline,
   },
   legendItem: {
     flexDirection: 'row',
@@ -489,14 +492,14 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#8E9BB0',
+    color: palette.textSecondary,
   },
   selectedDayCard: {
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     gap: 12,
   },
   selectedDayHeader: {
@@ -505,18 +508,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: palette.borderHairline,
   },
   selectedDayTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     letterSpacing: 0.3,
   },
   selectedDayCount: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FFB800',
+    color: palette.brandPrimary,
   },
   noDuesContainer: {
     alignItems: 'center',
@@ -528,22 +531,22 @@ const styles = StyleSheet.create({
   },
   noDuesText: {
     fontSize: 12,
-    color: '#65738E',
+    color: palette.textMuted,
     textAlign: 'center',
   },
   eventRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: palette.borderHairline,
   },
   eventRowPaid: {
     opacity: 0.7,
-    borderColor: 'rgba(0, 230, 118, 0.25)',
+    borderColor: palette.brandBorder,
   },
   eventLeft: {
     flexDirection: 'row',
@@ -560,14 +563,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   eventIconLoan: {
-    backgroundColor: 'rgba(255, 59, 48, 0.15)',
+    backgroundColor: palette.alertSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255, 59, 48, 0.3)',
+    borderColor: palette.brandBorder,
   },
   eventIconCard: {
-    backgroundColor: 'rgba(255, 184, 0, 0.15)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255, 184, 0, 0.3)',
+    borderColor: palette.brandBorder,
   },
   eventIconText: {
     fontSize: 16,
@@ -579,11 +582,11 @@ const styles = StyleSheet.create({
   eventTitle: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   eventLender: {
     fontSize: 10.5,
-    color: '#8E9BB0',
+    color: palette.textSecondary,
   },
   eventRight: {
     alignItems: 'flex-end',
@@ -592,28 +595,28 @@ const styles = StyleSheet.create({
   eventAmount: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   eventAmountPaid: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   paidBadge: {
-    backgroundColor: 'rgba(0, 230, 118, 0.12)',
+    backgroundColor: palette.brandSoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.3)',
+    borderColor: palette.brandBorder,
   },
   paidBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   markPaidBtn: {
-    backgroundColor: 'rgba(255, 184, 0, 0.15)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: '#FFB800',
+    borderColor: palette.brandPrimary,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
@@ -621,10 +624,10 @@ const styles = StyleSheet.create({
   markPaidBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#FFB800',
+    color: palette.brandPrimary,
   },
   btnPressed: {
     opacity: 0.75,
     transform: [{ scale: 0.98 }],
   },
-});
+}));

@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { Text } from '@/components/ui/Typography';
 import {
-  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,59 +36,29 @@ export default function AnalyticsExploreScreen() {
     goToNextMonth,
   } = useFinancialAnalytics();
 
-  const [fadeAnim] = useState(() => new Animated.Value(0));
-  const [slideAnim] = useState(() => new Animated.Value(12));
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [fadeAnim, slideAnim]);
-
   const isSurplusPositive = netSurplusPaise >= 0;
-  const expensePercentageOfIncome =
-    totalIncomePaise > 0
-      ? Math.min(100, Math.round((totalExpensePaise / totalIncomePaise) * 100))
-      : 100;
-
   return (
-    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
+    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas, paddingTop: safeAreaInsets.top }]}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: Math.max(safeAreaInsets.top, Spacing.three),
+            paddingTop: Spacing.three,
             paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.four,
           },
         ]}
         showsVerticalScrollIndicator={true}
         bounces={true}>
-        <Animated.View
-          style={[
-            styles.contentWrapper,
-            {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }],
-            },
-          ]}>
+        <View style={styles.contentWrapper}>
           {/* 1. Header */}
           <View style={styles.headerBar}>
-            <View style={{ gap: 2 }}>
+            <View style={{ gap: 2, flex: 1 }}>
               <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
                 Monthly insights
               </Text>
               <Text style={[styles.headerSub, { color: palette.textSecondary }]}>
-                Income, spending, and budget guide
+                Income and spending
               </Text>
             </View>
 
@@ -135,106 +105,46 @@ export default function AnalyticsExploreScreen() {
             </Pressable>
           </View>
 
-          {/* 3. Monthly Cash Flow Summary */}
-          <View
-            style={[
-              styles.cashFlowCard,
-              {
-                backgroundColor: palette.bgSurface,
-                borderColor: palette.borderHairline,
-                shadowColor: palette.shadowColor,
-              },
-            ]}>
+          <Animated.View key={monthLabel} entering={FadeInDown.duration(240)}
+            style={[styles.cashFlowCard, {
+              backgroundColor: palette.bgSurface, borderColor: palette.borderHairline,
+              shadowColor: palette.shadowColor,
+            }]}>
             <View style={styles.cardHeaderRow}>
-              <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>
-                Money in vs out
+              <Text style={[styles.cardTitle, { color: palette.textSecondary }]}>
+                {isSurplusPositive ? 'Net savings' : 'Shortfall'}
               </Text>
-              <View
-                style={[
-                  styles.surplusBadge,
-                  {
-                    backgroundColor: isSurplusPositive
-                      ? palette.incomeSoft
-                      : palette.alertSoft,
-                  },
-                ]}>
-                <Text
-                  style={[
-                    styles.surplusBadgeText,
-                    {
-                      color: isSurplusPositive
-                        ? palette.incomePositive
-                        : palette.alertCrimson,
-                    },
-                  ]}>
-                  {isSurplusPositive ? `${savingsRatePercent}% saved` : 'Over income'}
+              <View style={[styles.surplusBadge, {
+                backgroundColor: isSurplusPositive ? palette.incomeSoft : palette.alertSoft,
+              }]}>
+                <Text style={[styles.surplusBadgeText, {
+                  color: isSurplusPositive ? palette.incomePositive : palette.alertCrimson,
+                }]}>
+                  {!isSurplusPositive ? 'Over income' : totalIncomePaise ? savingsRatePercent + '% saved' : 'No income'}
                 </Text>
               </View>
             </View>
-
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.headerTitle, {
+              color: isSurplusPositive ? palette.textPrimary : palette.alertCrimson,
+            }]}>
+              {formatPaise(netSurplusPaise, { showPaise: true })}
+            </Text>
             <View style={styles.numbersGrid}>
               <View style={styles.numberCol}>
-                <Text style={[styles.numberLabel, { color: palette.textSecondary }]}>
-                  Income
-                </Text>
-                <Text style={[styles.numberValue, { color: palette.incomePositive }]}>
-                  +{formatPaise(totalIncomePaise)}
+                <Text style={[styles.numberLabel, { color: palette.textSecondary }]}>Income</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.numberValue, { color: palette.chartIncome }]}>
+                  {formatPaise(totalIncomePaise, { showPaise: true })}
                 </Text>
               </View>
-
               <View style={styles.numberCol}>
-                <Text style={[styles.numberLabel, { color: palette.textSecondary }]}>
-                  Spent
-                </Text>
-                <Text style={[styles.numberValue, { color: palette.textPrimary }]}>
-                  -{formatPaise(totalExpensePaise)}
-                </Text>
-              </View>
-
-              <View style={styles.numberCol}>
-                <Text style={[styles.numberLabel, { color: palette.textSecondary }]}>
-                  Net left
-                </Text>
-                <Text
-                  style={[
-                    styles.numberValue,
-                    {
-                      color: isSurplusPositive
-                        ? palette.brandPrimary
-                        : palette.alertCrimson,
-                    },
-                  ]}>
-                  {isSurplusPositive ? '+' : '-'}
-                  {formatPaise(Math.abs(netSurplusPaise))}
+                <Text style={[styles.numberLabel, { color: palette.textSecondary }]}>Spent</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.numberValue, { color: palette.chartExpense }]}>
+                  {formatPaise(totalExpensePaise, { showPaise: true })}
                 </Text>
               </View>
             </View>
+          </Animated.View>
 
-            <View style={[styles.flowBarContainer, { backgroundColor: palette.bgSubtle }]}>
-              <View
-                style={[
-                  styles.flowBarSpent,
-                  {
-                    width: `${expensePercentageOfIncome}%`,
-                    backgroundColor:
-                      expensePercentageOfIncome > 90
-                        ? palette.alertCrimson
-                        : palette.brandPrimary,
-                  },
-                ]}
-              />
-            </View>
-            <View style={styles.flowBarLabels}>
-              <Text style={[styles.flowBarSubText, { color: palette.textSecondary }]}>
-                Spent: {expensePercentageOfIncome}% of income
-              </Text>
-              <Text style={[styles.flowBarSubText, { color: palette.textSecondary }]}>
-                Kept: {Math.max(0, 100 - expensePercentageOfIncome)}%
-              </Text>
-            </View>
-          </View>
-
-          {/* 4. MNC-Grade Clean Trajectory Graph */}
           <AnnualTrajectoryMatrix />
 
           {/* 4B. Fold-Style Cashflow Calendar Heatmap & Zero-Spend Streaks */}
@@ -453,7 +363,7 @@ export default function AnalyticsExploreScreen() {
               ))}
             </View>
           ) : null}
-        </Animated.View>
+        </View>
       </ScrollView>
     </View>
   );
@@ -482,7 +392,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   headerTitle: {
-    fontSize: 22,
+    fontSize: 28,
+    lineHeight: 38,
     fontWeight: '700',
     letterSpacing: -0.4,
   },
@@ -525,7 +436,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     padding: 18,
-    gap: 14,
+    gap: 10,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
@@ -566,22 +477,6 @@ const styles = StyleSheet.create({
     fontSize: 15.5,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
-  },
-  flowBarContainer: {
-    height: 7,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  flowBarSpent: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  flowBarLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  flowBarSubText: {
-    fontSize: 12,
   },
   sectionBlock: {
     gap: 10,

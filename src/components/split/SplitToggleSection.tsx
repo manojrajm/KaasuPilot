@@ -1,9 +1,10 @@
+import { themedStyles } from '@/hooks/useAppTheme';
 import React from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Pressable,
   StyleSheet,
   Switch,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -39,6 +40,7 @@ export function SplitToggleSection({
   friends,
   onChangeFriends,
 }: SplitToggleSectionProps) {
+  const styles = useStyles();
   const participantCount = Math.max(2, friends.length + 1);
 
   const equalResult =
@@ -260,12 +262,12 @@ export function SplitToggleSection({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   container: {
-    backgroundColor: '#121826',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     padding: 14,
     gap: 12,
   },
@@ -285,28 +287,28 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
+    backgroundColor: palette.brandSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   toggleTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   toggleSub: {
     fontSize: 11.5,
-    color: '#8A96AD',
+    color: palette.textSecondary,
   },
   expandedBody: {
     gap: 10,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+    borderTopColor: palette.borderHairline,
   },
   modeRow: {
     flexDirection: 'row',
-    backgroundColor: '#0A0E17',
+    backgroundColor: palette.bgSurface,
     borderRadius: 10,
     padding: 3,
     gap: 4,
@@ -318,15 +320,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modePillActive: {
-    backgroundColor: 'rgba(0, 240, 255, 0.16)',
+    backgroundColor: palette.brandSoft,
   },
   modePillText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#8A96AD',
+    color: palette.textSecondary,
   },
   modePillTextActive: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
   },
   countBar: {
     flexDirection: 'row',
@@ -335,7 +337,7 @@ const styles = StyleSheet.create({
   },
   countLabel: {
     fontSize: 12.5,
-    color: '#C9D3E6',
+    color: palette.textPrimary,
     fontWeight: '600',
   },
   stepper: {
@@ -347,7 +349,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: '#1E2636',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -357,7 +359,7 @@ const styles = StyleSheet.create({
   countValue: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     minWidth: 20,
     textAlign: 'center',
   },
@@ -365,7 +367,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 230, 118, 0.08)',
+    backgroundColor: palette.brandSoft,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -373,12 +375,12 @@ const styles = StyleSheet.create({
   payerName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   payerShare: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#00E676',
+    color: palette.incomePositive,
     fontVariant: ['tabular-nums'],
   },
   friendsList: {
@@ -388,7 +390,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#0A0E17',
+    backgroundColor: palette.bgSurface,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -397,19 +399,19 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13.5,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     paddingVertical: 4,
   },
   friendEqualAmount: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontVariant: ['tabular-nums'],
   },
   exactInputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#141B29',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -418,13 +420,13 @@ const styles = StyleSheet.create({
   },
   rupeeTiny: {
     fontSize: 12.5,
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontWeight: '600',
   },
   exactAmountInput: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     minWidth: 50,
     paddingVertical: 2,
   },
@@ -433,22 +435,22 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 12,
-    color: '#FF6B61',
+    color: palette.alertCrimson,
     fontWeight: '600',
   },
   summaryBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 10,
     padding: 10,
     gap: 3,
   },
   summaryLine: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: palette.textSecondary,
   },
   summaryBold: {
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontVariant: ['tabular-nums'],
   },
-});
+}));

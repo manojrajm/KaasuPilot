@@ -6,6 +6,20 @@
 
 export type Paise = number;
 
+/** Parse manual entry without rounding away extra digits or changing the input text. */
+export function parseEntryPaise(input: string): Paise | null {
+  let value = input.trim();
+  if (/^\d{1,3}(?:,\d{2})*,\d{3}(?:\.\d{0,2})?$/.test(value)) {
+    value = value.replace(/,/g, '');
+  } else {
+    value = value.replace(',', '.');
+  }
+  if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  const amount = Number(whole + fraction.padEnd(2, '0'));
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
 /**
  * Converts a Rupee amount (e.g. 1240.50 or "1240.50") into integer paise.
  */

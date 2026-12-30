@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { PiggyBank, RefreshCw } from 'lucide-react-native';
 
 import { formatPaise } from '@/domain/money/format';
@@ -75,8 +76,8 @@ export function SalaryRolloverCard({
             { backgroundColor: palette.brandPrimary },
             pressed && styles.btnPressed,
           ]}>
-          <PiggyBank color="#FFFFFF" size={15} strokeWidth={2} />
-          <Text style={styles.savingsBtnText}>Move to savings</Text>
+          <PiggyBank color={palette.textInverse} size={15} strokeWidth={2} />
+          <Text style={[styles.savingsBtnText, { color: palette.textInverse }]}>Move to savings</Text>
         </Pressable>
       </View>
     </View>

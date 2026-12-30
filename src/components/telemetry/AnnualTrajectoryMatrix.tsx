@@ -1,944 +1,253 @@
-import React, { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  GestureResponderEvent,
-  LayoutChangeEvent,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, LinearTransition, ZoomIn } from 'react-native-reanimated';
+import { ChevronLeft, ChevronRight, ChartNoAxesCombined } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import Svg, {
-  Circle,
-  Defs,
-  G,
-  Line,
-  LinearGradient,
-  Path,
-  Stop,
-  Text as SvgText,
-} from 'react-native-svg';
-
-import {
-  computeTrajectoryPoints,
-  pointsToAreaSplinePath,
-  pointsToCatmullRomSpline,
-} from '@/utils/splineMath';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { Text } from '@/components/ui/Typography';
 import { formatCompactPaise, formatPaise } from '@/domain/money/format';
+import { cashFlowScale } from '@/domain/budget/cashFlowScale';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useAnnualTrajectory } from '@/hooks/useAnnualTrajectory';
-import {
-  AnnualTrajectoryMonth,
-  DailyTrajectoryPoint,
-} from '@/data/repositories/trajectoryRepo';
 
-const CHART_HEIGHT = 224;
-const PADDING = { top: 22, bottom: 20, horizontal: 16 };
+const height = 164;
+const money = (n: number) => formatPaise(n, { showPaise: true });
+const axisLabel = (n: number) => Math.abs(n) < 100000
+  ? money(n) : formatCompactPaise(n, '₹').replace('.0', '');
 
 export function AnnualTrajectoryMatrix() {
-  const { palette } = useAppTheme();
+  const { palette: p, experience } = useAppTheme();
   const {
-    granularity,
-    year,
-    setYear,
-    selectedMonthNumber,
-    goToPrevMonth,
-    goToNextMonth,
-    drillDownToMonth,
-    backToAnnual,
-    timeframe,
-    setTimeframe,
-    availableYears,
-    isolatedLine,
-    toggleLineIsolation,
-    annualData,
-    dailyData,
-    loading,
+    granularity, year, setYear, selectedMonthNumber, dailyYear,
+    goToPrevMonth, goToNextMonth, drillDownToMonth, backToAnnual,
+    timeframe, setTimeframe, availableYears, isolatedLine, toggleLineIsolation,
+    annualData, dailyData, loading, refresh,
   } = useAnnualTrajectory();
-
-  const [chartWidth, setChartWidth] = useState<number>(340);
-
-  const [activeMonthIndex, setActiveMonthIndex] = useState<number>(() => {
-    const m = new Date().getMonth();
-    return Math.min(Math.max(0, m), 11);
-  });
-
-  const [activeDayIndex, setActiveDayIndex] = useState<number>(() => {
-    const today = new Date().getDate();
-    return Math.max(0, today - 1);
-  });
-
-  const onLayout = (e: LayoutChangeEvent) => {
-    const w = Math.round(e.nativeEvent.layout.width);
-    if (w > 0 && w !== chartWidth) {
-      setChartWidth(w);
+  const [selection, setSelection] = useState<{ period: string; index: number }>();
+  const [width, setWidth] = useState(0);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const annual = granularity === 'annual';
+  const fiscal = timeframe === 'FY';
+  const period = annual ? timeframe + year : dailyYear + '-' + selectedMonthNumber;
+  const data = annual ? annualData : dailyData;
+  const points = annual ? annualData?.months ?? [] : dailyData?.days ?? [];
+  const lastActive = points.reduce((last, point, i) => point.transactionCount ? i : last, -1);
+  const monthIndex = annualData?.months.findIndex(m => m.monthNumber === selectedMonthNumber) ?? 0;
+  const fallback = annual && points[monthIndex]?.transactionCount ? monthIndex : Math.max(0, lastActive);
+  const index = selection?.period === period ? selection.index : fallback;
+  const selected = points[index];
+  const trend = isolatedLine === 'cumulative';
+  const income = !isolatedLine || isolatedLine === 'inflow';
+  const spent = !isolatedLine || isolatedLine === 'outflow';
+  const values = points.flatMap(item => trend ? [item.cumulativeSavingsPaise] :
+    [income ? item.inflowPaise : 0, spent ? item.outflowPaise : 0]);
+  const { ticks, y } = cashFlowScale(values, height);
+  const slot = Math.max(44, width / Math.max(1, points.length));
+  const plotWidth = slot * points.length;
+  const x = (i: number) => slot * (i + 0.5);
+  const line = trend ? points.map((item, i) =>
+    (i ? 'L' : 'M') + x(i) + ' ' + y(item.cumulativeSavingsPaise)).join(' ') : '';
+  const offset = Math.max(0, Math.min(plotWidth - width, x(index) - width / 2));
+  const startYear = Math.min(...availableYears, new Date().getFullYear()) - (fiscal ? 1 : 0);
+  const endYear = Math.max(...availableYears, new Date().getFullYear());
+  const title = annual ? (fiscal ? year + ' – ' + (year + 1) : String(year)) :
+    new Date(dailyYear, selectedMonthNumber - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+  const ready = annual ? annualData?.year === year && annualData.timeframe === timeframe :
+    dailyData?.year === dailyYear && dailyData.monthNumber === selectedMonthNumber;
+  const feedback = () => {
+    if (experience.hapticsEnabled && Platform.OS !== 'web') void Haptics.selectionAsync();
+  };
+  const openDays = () => {
+    if (annual && lastActive < 0) {
+      drillDownToMonth(selectedMonthNumber);
+    } else if (annual && selected && 'monthNumber' in selected) {
+      setSelection(undefined);
+      drillDownToMonth(selected.monthNumber);
     }
   };
-
-  const isAnnual = granularity === 'annual';
-
-  // Annual series
-  const months = useMemo(() => annualData?.months ?? [], [annualData?.months]);
-  const annualTotals = annualData?.totals;
-
-  const annualInflowSeries = useMemo(() => months.map((m) => m.inflowPaise), [months]);
-  const annualOutflowSeries = useMemo(() => months.map((m) => m.outflowPaise), [months]);
-  const annualCumulativeSeries = useMemo(
-    () => months.map((m) => m.cumulativeSavingsPaise),
-    [months]
-  );
-
-  const annualBounds = useMemo(() => {
-    const all = [...annualInflowSeries, ...annualOutflowSeries, ...annualCumulativeSeries];
-    if (all.length === 0) return { min: 0, max: 100000 };
-    const minVal = Math.min(...all, 0);
-    const maxVal = Math.max(...all, 100000);
-    const range = maxVal - minVal || 1;
-    return { min: minVal, max: maxVal + range * 0.14 };
-  }, [annualInflowSeries, annualOutflowSeries, annualCumulativeSeries]);
-
-  const annualInflowPoints = useMemo(
-    () => computeTrajectoryPoints(annualInflowSeries, chartWidth, CHART_HEIGHT, annualBounds, PADDING),
-    [annualInflowSeries, chartWidth, annualBounds]
-  );
-  const annualOutflowPoints = useMemo(
-    () => computeTrajectoryPoints(annualOutflowSeries, chartWidth, CHART_HEIGHT, annualBounds, PADDING),
-    [annualOutflowSeries, chartWidth, annualBounds]
-  );
-  const annualCumulativePoints = useMemo(
-    () => computeTrajectoryPoints(annualCumulativeSeries, chartWidth, CHART_HEIGHT, annualBounds, PADDING),
-    [annualCumulativeSeries, chartWidth, annualBounds]
-  );
-
-  // Daily 30-day series
-  const days = useMemo(() => dailyData?.days ?? [], [dailyData?.days]);
-  const dailyTotals = dailyData?.totals;
-
-  const dailyInflowSeries = useMemo(() => days.map((d) => d.inflowPaise), [days]);
-  const dailyOutflowSeries = useMemo(() => days.map((d) => d.outflowPaise), [days]);
-  const dailyCumulativeSeries = useMemo(
-    () => days.map((d) => d.cumulativeSavingsPaise),
-    [days]
-  );
-
-  const dailyBounds = useMemo(() => {
-    const all = [...dailyInflowSeries, ...dailyOutflowSeries, ...dailyCumulativeSeries];
-    if (all.length === 0) return { min: 0, max: 50000 };
-    const minVal = Math.min(...all, 0);
-    const maxVal = Math.max(...all, 50000);
-    const range = maxVal - minVal || 1;
-    return { min: minVal, max: maxVal + range * 0.16 };
-  }, [dailyInflowSeries, dailyOutflowSeries, dailyCumulativeSeries]);
-
-  const dailyInflowPoints = useMemo(
-    () => computeTrajectoryPoints(dailyInflowSeries, chartWidth, CHART_HEIGHT, dailyBounds, PADDING),
-    [dailyInflowSeries, chartWidth, dailyBounds]
-  );
-  const dailyOutflowPoints = useMemo(
-    () => computeTrajectoryPoints(dailyOutflowSeries, chartWidth, CHART_HEIGHT, dailyBounds, PADDING),
-    [dailyOutflowSeries, chartWidth, dailyBounds]
-  );
-  const dailyCumulativePoints = useMemo(
-    () => computeTrajectoryPoints(dailyCumulativeSeries, chartWidth, CHART_HEIGHT, dailyBounds, PADDING),
-    [dailyCumulativeSeries, chartWidth, dailyBounds]
-  );
-
-  const currentInflowPoints = isAnnual ? annualInflowPoints : dailyInflowPoints;
-  const currentOutflowPoints = isAnnual ? annualOutflowPoints : dailyOutflowPoints;
-  const currentCumulativePoints = isAnnual ? annualCumulativePoints : dailyCumulativePoints;
-  const activeBounds = isAnnual ? annualBounds : dailyBounds;
-
-  const inflowPath = useMemo(() => pointsToCatmullRomSpline(currentInflowPoints), [currentInflowPoints]);
-  const outflowPath = useMemo(() => pointsToCatmullRomSpline(currentOutflowPoints), [currentOutflowPoints]);
-  const cumulativePath = useMemo(() => pointsToCatmullRomSpline(currentCumulativePoints), [currentCumulativePoints]);
-
-  const baselineY = CHART_HEIGHT - PADDING.bottom;
-  const inflowAreaPath = useMemo(
-    () => pointsToAreaSplinePath(currentInflowPoints, baselineY),
-    [currentInflowPoints, baselineY]
-  );
-
-  const handleTouchScrub = (evt: GestureResponderEvent) => {
-    const itemsCount = isAnnual ? months.length : days.length;
-    if (itemsCount === 0) return;
-
-    const touchX = evt.nativeEvent.locationX;
-    const drawableWidth = chartWidth - PADDING.horizontal * 2;
-    const stepX = drawableWidth / Math.max(itemsCount - 1, 1);
-
-    const rawIndex = (touchX - PADDING.horizontal) / stepX;
-    const clampedIndex = Math.min(Math.max(0, Math.round(rawIndex)), itemsCount - 1);
-
-    if (isAnnual) {
-      if (clampedIndex !== activeMonthIndex) {
-        if (Platform.OS !== 'web') Haptics.selectionAsync();
-        setActiveMonthIndex(clampedIndex);
-      }
-    } else {
-      if (clampedIndex !== activeDayIndex) {
-        if (Platform.OS !== 'web') Haptics.selectionAsync();
-        setActiveDayIndex(clampedIndex);
-      }
-    }
-  };
-
-  const activeMonth: AnnualTrajectoryMonth | undefined = months[activeMonthIndex];
-  const activeDay: DailyTrajectoryPoint | undefined = days[activeDayIndex];
-
-  const activeX = useMemo(() => {
-    if (isAnnual) {
-      return (
-        annualInflowPoints[activeMonthIndex]?.x ??
-        PADDING.horizontal +
-          activeMonthIndex * ((chartWidth - PADDING.horizontal * 2) / Math.max(months.length - 1, 1))
-      );
-    }
-    return (
-      dailyInflowPoints[activeDayIndex]?.x ??
-      PADDING.horizontal +
-        activeDayIndex * ((chartWidth - PADDING.horizontal * 2) / Math.max(days.length - 1, 1))
-    );
-  }, [
-    isAnnual,
-    annualInflowPoints,
-    activeMonthIndex,
-    dailyInflowPoints,
-    activeDayIndex,
-    chartWidth,
-    months.length,
-    days.length,
-  ]);
-
-  // Clean 3-line grid (Top, Mid, Base) for airy reading
-  const gridLevels = useMemo(() => {
-    const range = activeBounds.max - activeBounds.min;
-    const midY = PADDING.top + (CHART_HEIGHT - PADDING.top - PADDING.bottom) * 0.5;
-    return [
-      { val: activeBounds.max, y: PADDING.top },
-      { val: activeBounds.min + range * 0.5, y: midY },
-      { val: activeBounds.min, y: baselineY },
-    ];
-  }, [activeBounds, baselineY]);
-
-  const showInflow = !isolatedLine || isolatedLine === 'inflow';
-  const showOutflow = !isolatedLine || isolatedLine === 'outflow';
-  const showCumulative = !isolatedLine || isolatedLine === 'cumulative';
-
-  const summaryIncome = isAnnual
-    ? annualTotals?.inflowPaise ?? 0
-    : dailyTotals?.inflowPaise ?? 0;
-  const summarySpent = isAnnual
-    ? annualTotals?.outflowPaise ?? 0
-    : dailyTotals?.outflowPaise ?? 0;
-  const summaryNet = isAnnual
-    ? annualTotals?.cumulativeSavingsPaise ?? 0
-    : dailyTotals?.netSavingsPaise ?? 0;
 
   return (
-    <View
-      style={[
-        styles.cardContainer,
-        {
-          backgroundColor: palette.bgSurface,
-          borderColor: palette.borderHairline,
-          shadowColor: palette.shadowColor,
-        },
-      ]}>
-      {/* 1. Clean Header + Year/Month Navigation */}
-      <View style={styles.headerRow}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>
-            {isAnnual ? 'Yearly cash flow' : dailyData?.monthLabel ?? 'Monthly trend'}
-          </Text>
-          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            {isAnnual
-              ? timeframe === 'CY'
-                ? `January – December ${year}`
-                : `Apr ${year} – Mar ${year + 1} (FY)`
-              : `${dailyTotals?.activeDaysCount ?? 0} active spending days`}
-          </Text>
-        </View>
-
-        <View style={styles.headerControls}>
-          {isAnnual ? (
-            <>
-              <Pressable
-                onPress={() => setTimeframe(timeframe === 'CY' ? 'FY' : 'CY')}
-                style={[styles.fyChip, { backgroundColor: palette.bgSubtle }]}>
-                <Text style={[styles.fyChipText, { color: palette.textSecondary }]}>
-                  {timeframe}
-                </Text>
+    <View style={[s.card, { backgroundColor: p.bgSurface, borderColor: p.borderHairline }]}>
+      <View style={s.row}>
+        <Text style={[s.heading, { color: p.textPrimary }]}>Cash flow</Text>
+        <View style={[s.toggle, { backgroundColor: p.bgSubtle }]}>
+          {['Year', 'Daily'].map((label, i) => {
+            const active = annual === (i === 0);
+            return (
+              <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: active }}
+                onPress={() => {
+                  if (active || !ready) return;
+                  feedback();
+                  if (annual) openDays();
+                  else {
+                    setSelection({ period: timeframe + year, index: monthIndex });
+                    backToAnnual();
+                  }
+                }}
+                style={[s.tab, active && { backgroundColor: p.brandPrimary }]}>
+                <Text style={[s.small, { color: active ? p.textInverse : p.textSecondary }]}>{label}</Text>
               </Pressable>
-
-              <View style={[styles.stepperWrap, { backgroundColor: palette.bgSubtle }]}>
-                <Pressable
-                  onPress={() => {
-                    const idx = availableYears.indexOf(year);
-                    if (idx < availableYears.length - 1) setYear(availableYears[idx + 1]);
-                  }}
-                  disabled={availableYears.indexOf(year) >= availableYears.length - 1}
-                  hitSlop={8}
-                  style={styles.arrowBtn}>
-                  <ChevronLeft color={palette.textPrimary} size={15} strokeWidth={2} />
-                </Pressable>
-                <Text style={[styles.stepperText, { color: palette.textPrimary }]}>
-                  {year}
-                </Text>
-                <Pressable
-                  onPress={() => {
-                    const idx = availableYears.indexOf(year);
-                    if (idx > 0) setYear(availableYears[idx - 1]);
-                  }}
-                  disabled={availableYears.indexOf(year) <= 0}
-                  hitSlop={8}
-                  style={styles.arrowBtn}>
-                  <ChevronRight color={palette.textPrimary} size={15} strokeWidth={2} />
-                </Pressable>
-              </View>
-            </>
-          ) : (
-            <View style={[styles.stepperWrap, { backgroundColor: palette.bgSubtle }]}>
-              <Pressable onPress={goToPrevMonth} hitSlop={8} style={styles.arrowBtn}>
-                <ChevronLeft color={palette.textPrimary} size={15} strokeWidth={2} />
-              </Pressable>
-              <Text style={[styles.stepperText, { color: palette.textPrimary }]}>
-                {dailyData ? dailyData.monthLabel.split(' ')[0].slice(0, 3) : 'Month'}
-              </Text>
-              <Pressable onPress={goToNextMonth} hitSlop={8} style={styles.arrowBtn}>
-                <ChevronRight color={palette.textPrimary} size={15} strokeWidth={2} />
-              </Pressable>
-            </View>
-          )}
+            );
+          })}
         </View>
       </View>
-
-      {/* 2. Simple Segmented View Toggle (Yearly vs 30-Day) */}
-      <View style={[styles.segmentedBar, { backgroundColor: palette.bgSubtle }]}>
-        <Pressable
-          onPress={backToAnnual}
-          style={[
-            styles.segmentBtn,
-            isAnnual && {
-              backgroundColor: palette.bgSurface,
-              shadowColor: palette.shadowColor,
-            },
-            isAnnual && styles.segmentBtnActiveShadow,
-          ]}>
-          <Text
-            style={[
-              styles.segmentText,
-              { color: isAnnual ? palette.textPrimary : palette.textSecondary },
-              isAnnual && styles.segmentTextActive,
-            ]}>
-            Yearly (12M)
-          </Text>
+      <View style={s.row}>
+        <Pressable accessibilityLabel={annual ? 'Previous year' : 'Previous month'} accessibilityRole="button"
+          disabled={annual && year <= startYear}
+          onPress={annual ? () => setYear(year - 1) : goToPrevMonth} style={s.arrow}>
+          <ChevronLeft size={19} color={annual && year <= startYear ? p.borderStrong : p.textPrimary} />
         </Pressable>
-
-        <Pressable
+        <Pressable disabled={!annual || !ready} accessibilityRole={annual ? 'button' : 'text'}
+          accessibilityHint={annual ? 'Switch between calendar and financial years' : undefined}
           onPress={() => {
-            const targetMonth = activeMonth ? activeMonth.monthNumber : selectedMonthNumber;
-            drillDownToMonth(targetMonth);
-          }}
-          style={[
-            styles.segmentBtn,
-            !isAnnual && {
-              backgroundColor: palette.bgSurface,
-              shadowColor: palette.shadowColor,
-            },
-            !isAnnual && styles.segmentBtnActiveShadow,
-          ]}>
-          <Text
-            style={[
-              styles.segmentText,
-              { color: !isAnnual ? palette.textPrimary : palette.textSecondary },
-              !isAnnual && styles.segmentTextActive,
-            ]}>
-            30-Day Daily
-          </Text>
+            feedback();
+            if (selectedMonthNumber <= 3) setYear(year + (fiscal ? 1 : -1));
+            setTimeframe(fiscal ? 'CY' : 'FY');
+          }} style={s.period}>
+          <Text style={[s.bold, { color: p.textPrimary }]}>{title}</Text>
+          {annual && <Text style={[s.small, { color: p.brandPrimary }]}>{fiscal ? 'Apr – Mar ⇄' : 'Jan – Dec ⇄'}</Text>}
+        </Pressable>
+        <Pressable accessibilityLabel={annual ? 'Next year' : 'Next month'} accessibilityRole="button"
+          disabled={annual && year >= endYear}
+          onPress={annual ? () => setYear(year + 1) : goToNextMonth} style={s.arrow}>
+          <ChevronRight size={19} color={annual && year >= endYear ? p.borderStrong : p.textPrimary} />
         </Pressable>
       </View>
 
-      {/* 3. Open Airy Headline Figures (No Box Overload) */}
-      <View style={styles.summaryStrip}>
-        <View style={styles.summaryCol}>
-          <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
-            Income
-          </Text>
-          <Text style={[styles.summaryValue, { color: palette.incomePositive }]}>
-            {formatCompactPaise(summaryIncome)}
-          </Text>
+      {!ready || !data || !selected ? (
+        <View style={[s.empty, { minHeight: 462 }]}>
+          {loading ? <ActivityIndicator color={p.brandPrimary} /> :
+            <Pressable onPress={refresh}><Text style={{ color: p.brandPrimary }}>Retry loading cash flow</Text></Pressable>}
         </View>
-
-        <View style={styles.summaryCol}>
-          <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
-            Spent
-          </Text>
-          <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
-            {formatCompactPaise(summarySpent)}
-          </Text>
+      ) : lastActive < 0 ? (
+        <View style={s.empty}>
+          <ChartNoAxesCombined size={32} color={p.chartAxis} />
+          <Text style={{ color: p.textSecondary }}>No transactions for this period</Text>
         </View>
-
-        <View style={styles.summaryCol}>
-          <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
-            Net saved
-          </Text>
-          <Text
-            style={[
-              styles.summaryValue,
-              {
-                color:
-                  summaryNet >= 0 ? palette.brandPrimary : palette.alertCrimson,
-              },
-            ]}>
-            {summaryNet >= 0 ? '+' : ''}
-            {formatCompactPaise(summaryNet)}
-          </Text>
-        </View>
-      </View>
-
-      {/* 4. Airy Interactive Spline Canvas */}
-      <View
-        onLayout={onLayout}
-        onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderGrant={handleTouchScrub}
-        onResponderMove={handleTouchScrub}
-        style={styles.chartArea}>
-        {loading ? (
-          <View style={styles.chartLoader}>
-            <ActivityIndicator size="small" color={palette.brandPrimary} />
-          </View>
-        ) : (
-          <Svg width={chartWidth} height={CHART_HEIGHT}>
-            <Defs>
-              <LinearGradient id="cleanIncomeWash" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0%" stopColor={palette.chartIncome} stopOpacity="0.14" />
-                <Stop offset="100%" stopColor={palette.chartIncome} stopOpacity="0.0" />
-              </LinearGradient>
-            </Defs>
-
-            {/* Minimal 3-line Horizontal Guides */}
-            {gridLevels.map((lvl, idx) => (
-              <G key={`grid_${idx}`}>
-                <Line
-                  x1={PADDING.horizontal}
-                  y1={lvl.y}
-                  x2={chartWidth - PADDING.horizontal}
-                  y2={lvl.y}
-                  stroke={palette.chartGrid}
-                  strokeWidth={1}
-                  strokeDasharray={idx === 2 ? undefined : '4,4'}
-                />
-                <SvgText
-                  x={PADDING.horizontal}
-                  y={lvl.y - 5}
-                  fill={palette.chartAxis}
-                  fontSize="10"
-                  fontWeight="500">
-                  {formatCompactPaise(lvl.val)}
-                </SvgText>
-              </G>
+      ) : (
+        <>
+          <View style={s.row}>
+            {([
+              ['inflow', 'Income', p.chartIncome, data.totals.inflowPaise],
+              ['outflow', 'Spent', p.chartExpense, data.totals.outflowPaise],
+              ['cumulative', 'Savings', p.chartCumulative, data.totals.netSavingsPaise],
+            ] as const).map(([key, label, color, amount]) => (
+              <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: isolatedLine === key }}
+                accessibilityLabel={label + ' ' + money(amount)}
+                accessibilityHint={key === 'cumulative' ? 'Toggle running savings' : 'Toggle this series alone'}
+                onPress={() => { feedback(); toggleLineIsolation(key); }}
+                style={[s.metric, { borderColor: isolatedLine === key ? color : p.borderHairline,
+                  backgroundColor: isolatedLine === key ? p.bgSubtle : p.bgSurface }]}>
+                <Text style={[s.small, { color: p.textSecondary }]}>{label}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[s.bold, { color }]}>{axisLabel(amount)}</Text>
+              </Pressable>
             ))}
-
-            {/* Subtle Soft Gradient Wash Under Income */}
-            {showInflow && inflowAreaPath ? (
-              <Path d={inflowAreaPath} fill="url(#cleanIncomeWash)" />
-            ) : null}
-
-            {/* Clean Curves */}
-            {showCumulative && cumulativePath ? (
-              <Path
-                d={cumulativePath}
-                stroke={palette.chartCumulative}
-                strokeWidth={1.8}
-                strokeDasharray="4,3"
-                fill="none"
-                strokeLinecap="round"
-              />
-            ) : null}
-
-            {showOutflow && outflowPath ? (
-              <Path
-                d={outflowPath}
-                stroke={palette.chartExpense}
-                strokeWidth={2.2}
-                fill="none"
-                strokeLinecap="round"
-              />
-            ) : null}
-
-            {showInflow && inflowPath ? (
-              <Path
-                d={inflowPath}
-                stroke={palette.chartIncome}
-                strokeWidth={2.4}
-                fill="none"
-                strokeLinecap="round"
-              />
-            ) : null}
-
-            {/* Clean Vertical Crosshair Line */}
-            <Line
-              x1={activeX}
-              y1={PADDING.top - 4}
-              x2={activeX}
-              y2={baselineY}
-              stroke={palette.borderStrong}
-              strokeWidth={1}
-              strokeDasharray="3,3"
-            />
-
-            {/* Small, Crisp Data Dots (Zero Neon Halos) */}
-            {showOutflow &&
-              currentOutflowPoints.map((pt, idx) => {
-                const isSelected = isAnnual ? idx === activeMonthIndex : idx === activeDayIndex;
-                const hasVal = isAnnual
-                  ? (months[idx]?.outflowPaise ?? 0) > 0
-                  : (days[idx]?.outflowPaise ?? 0) > 0;
-                if (!hasVal && !isSelected) return null;
-                return (
-                  <Circle
-                    key={`out_${idx}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={isSelected ? 4.2 : 2.5}
-                    fill={palette.chartExpense}
-                    stroke={palette.bgSurface}
-                    strokeWidth={1.2}
-                  />
-                );
-              })}
-
-            {showInflow &&
-              currentInflowPoints.map((pt, idx) => {
-                const isSelected = isAnnual ? idx === activeMonthIndex : idx === activeDayIndex;
-                const hasVal = isAnnual
-                  ? (months[idx]?.inflowPaise ?? 0) > 0
-                  : (days[idx]?.inflowPaise ?? 0) > 0;
-                if (!hasVal && !isSelected) return null;
-                return (
-                  <Circle
-                    key={`in_${idx}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={isSelected ? 4.4 : 2.6}
-                    fill={palette.chartIncome}
-                    stroke={palette.bgSurface}
-                    strokeWidth={1.2}
-                  />
-                );
-              })}
-
-            {showCumulative &&
-              currentCumulativePoints.map((pt, idx) => {
-                const isSelected = isAnnual ? idx === activeMonthIndex : idx === activeDayIndex;
-                if (!isSelected) return null;
-                return (
-                  <Circle
-                    key={`cum_${idx}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={3.8}
-                    fill={palette.chartCumulative}
-                    stroke={palette.bgSurface}
-                    strokeWidth={1.2}
-                  />
-                );
-              })}
-          </Svg>
-        )}
-
-        {/* Clean X-Axis Labels */}
-        {isAnnual ? (
-          <View style={styles.xAxisRow}>
-            {months.map((m, idx) => {
-              const isSelected = idx === activeMonthIndex;
-              return (
-                <Pressable
-                  key={m.monthName}
-                  onPress={() => {
-                    if (Platform.OS !== 'web') Haptics.selectionAsync();
-                    setActiveMonthIndex(idx);
-                  }}
-                  hitSlop={4}
-                  style={styles.xTouch}>
-                  <Text
-                    style={[
-                      styles.xText,
-                      {
-                        color: isSelected ? palette.brandPrimary : palette.chartAxis,
-                        fontWeight: isSelected ? '700' : '500',
-                      },
-                    ]}>
-                    {m.monthName.slice(0, 1)}
-                  </Text>
-                </Pressable>
-              );
-            })}
           </View>
-        ) : (
-          <View style={styles.xAxisRow}>
-            {days
-              .filter(
-                (d) => d.dayNumber === 1 || d.dayNumber % 5 === 0 || d.dayNumber === days.length
-              )
-              .map((d) => {
-                const isSelected = d.dayNumber - 1 === activeDayIndex;
-                return (
-                  <Pressable
-                    key={`day_lbl_${d.dayNumber}`}
-                    onPress={() => {
-                      if (Platform.OS !== 'web') Haptics.selectionAsync();
-                      setActiveDayIndex(d.dayNumber - 1);
-                    }}
-                    hitSlop={4}
-                    style={styles.xTouch}>
-                    <Text
-                      style={[
-                        styles.xText,
-                        {
-                          color: isSelected ? palette.brandPrimary : palette.chartAxis,
-                          fontWeight: isSelected ? '700' : '500',
-                        },
-                      ]}>
-                      {d.dayNumber}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-          </View>
-        )}
-      </View>
-
-      {/* 5. Minimalist Tap-to-Isolate Legend */}
-      <View style={styles.legendRow}>
-        <Pressable
-          onPress={() => toggleLineIsolation('inflow')}
-          style={[
-            styles.legendItem,
-            isolatedLine === 'inflow' && { backgroundColor: palette.bgSubtle },
-          ]}>
-          <View style={[styles.legendDot, { backgroundColor: palette.chartIncome }]} />
-          <Text style={[styles.legendText, { color: palette.textSecondary }]}>Income</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => toggleLineIsolation('outflow')}
-          style={[
-            styles.legendItem,
-            isolatedLine === 'outflow' && { backgroundColor: palette.bgSubtle },
-          ]}>
-          <View style={[styles.legendDot, { backgroundColor: palette.chartExpense }]} />
-          <Text style={[styles.legendText, { color: palette.textSecondary }]}>Spent</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => toggleLineIsolation('cumulative')}
-          style={[
-            styles.legendItem,
-            isolatedLine === 'cumulative' && { backgroundColor: palette.bgSubtle },
-          ]}>
-          <View style={[styles.legendDot, { backgroundColor: palette.chartCumulative }]} />
-          <Text style={[styles.legendText, { color: palette.textSecondary }]}>
-            Cumulative
+          <Text style={[s.small, { color: p.textSecondary }]}>
+            {trend ? 'Running savings' : isolatedLine ? 'Tap again to compare both' : 'Tap a total to focus'} · Swipe for dates
           </Text>
-        </Pressable>
-      </View>
-
-      {/* 6. Clean Divider + Selected Period Readout */}
-      {isAnnual && activeMonth ? (
-        <View style={[styles.inspectorFooter, { borderTopColor: palette.borderHairline }]}>
-          <View style={styles.inspectorTop}>
-            <Text style={[styles.inspectorTitle, { color: palette.textPrimary }]}>
-              {activeMonth.fullLabel}
-            </Text>
-            <Text style={[styles.inspectorCount, { color: palette.textSecondary }]}>
-              {activeMonth.transactionCount}{' '}
-              {activeMonth.transactionCount === 1 ? 'entry' : 'entries'}
-            </Text>
+          <View style={s.chart}>
+            <View style={{ width: 56 }}>
+              {ticks.map(tick => (
+                <Text key={tick} numberOfLines={1} adjustsFontSizeToFit
+                  style={[s.tick, { top: y(tick) - 9, color: p.chartAxis }]}>{axisLabel(tick)}</Text>
+              ))}
+            </View>
+            <View style={s.viewport} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
+              {ticks.map(tick => <View key={tick} style={[s.grid, { top: y(tick), backgroundColor: p.chartGrid }]} />)}
+              {!!width && <ScrollView key={period + '/' + width} horizontal ref={scroll}
+                contentOffset={{ x: offset, y: 0 }}
+                onContentSizeChange={() => scroll.current?.scrollTo({ x: offset, animated: false })}
+                showsHorizontalScrollIndicator={false}>
+                <View style={{ width: plotWidth, flexDirection: 'row', paddingTop: 8 }}>
+                  <Animated.View layout={LinearTransition.duration(190)} pointerEvents="none"
+                    style={[s.highlight, { left: index * slot + 2, width: slot - 4, backgroundColor: p.brandSoft }]} />
+                  {trend && (
+                    <Animated.View entering={FadeIn.duration(360)} pointerEvents="none" style={StyleSheet.absoluteFill}>
+                      <Svg width={plotWidth} height={height + 16} viewBox={'0 -8 ' + plotWidth + ' ' + (height + 16)}>
+                        <Defs>
+                          <LinearGradient id="savings" x1="0" y1="0" x2="0" y2="1">
+                            <Stop offset="0" stopColor={p.chartCumulative} stopOpacity={0.32} />
+                            <Stop offset="1" stopColor={p.chartCumulative} stopOpacity={0.03} />
+                          </LinearGradient>
+                        </Defs>
+                        <Path d={line + ' L' + x(points.length - 1) + ' ' + y(0) + ' L' + x(0) + ' ' + y(0) + ' Z'} fill="url(#savings)" />
+                        <Path d={line} stroke={p.chartCumulative} strokeWidth={3} strokeLinejoin="round" fill="none" />
+                        {points.map((item, i) => <Circle key={i} cx={x(i)} cy={y(item.cumulativeSavingsPaise)}
+                          r={index === i ? 5 : 2.5} fill={p.bgSurface} stroke={p.chartCumulative} strokeWidth={2} />)}
+                      </Svg>
+                    </Animated.View>
+                  )}
+                  {points.map((item, i) => (
+                    <Pressable key={item.fullLabel} style={{ width: slot, alignItems: 'center' }}
+                      accessibilityRole="button" accessibilityState={{ selected: index === i }}
+                      accessibilityLabel={item.fullLabel + ', income ' + money(item.inflowPaise) + ', spent ' + money(item.outflowPaise)}
+                      onPress={() => { feedback(); setSelection({ period, index: i }); }}>
+                      <View style={s.bars}>
+                        {([income && item.inflowPaise, spent && item.outflowPaise] as const).map((value, j) =>
+                          value === false ? null : (
+                            <Animated.View key={String(isolatedLine) + j}
+                              entering={ZoomIn.delay((i % 7) * 32).duration(310)}
+                              style={{ width: isolatedLine ? 18 : 10, borderRadius: 5,
+                                height: value ? Math.max(2, height - y(value)) : 1,
+                                backgroundColor: !value ? p.chartGrid : j ? p.chartExpense : p.chartIncome }} />
+                          ))}
+                      </View>
+                      <Text style={[s.date, { color: index === i ? p.brandPrimary : p.chartAxis }]}>
+                        {'monthName' in item ? item.monthName : item.dayNumber}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </ScrollView>}
+            </View>
           </View>
-
-          <View style={styles.inspectorStatsRow}>
-            <Text style={[styles.inspectorStat, { color: palette.incomePositive }]}>
-              In +{formatPaise(activeMonth.inflowPaise)}
+          <Animated.View key={selected.fullLabel + isolatedLine} entering={FadeInDown.duration(210)}
+            style={[s.detail, { backgroundColor: p.bgSubtle }]}>
+            <View style={s.row}>
+              <Text style={[s.bold, { color: p.textPrimary }]}>{selected.fullLabel}</Text>
+              {annual && <Pressable accessibilityRole="button" hitSlop={8} onPress={openDays}>
+                <Text style={[s.small, { color: p.brandPrimary }]}>View days →</Text>
+              </Pressable>}
+            </View>
+            <Text style={[s.small, { color: p.textSecondary }]}>
+              {selected.transactionCount} {selected.transactionCount === 1 ? 'transaction' : 'transactions'}
+              {'topMerchant' in selected && selected.topMerchant ? ' · ' + selected.topMerchant : ''}
             </Text>
-            <Text style={[styles.inspectorDot, { color: palette.textMuted }]}>•</Text>
-            <Text style={[styles.inspectorStat, { color: palette.textPrimary }]}>
-              Out -{formatPaise(activeMonth.outflowPaise)}
-            </Text>
-            <Text style={[styles.inspectorDot, { color: palette.textMuted }]}>•</Text>
-            <Text
-              style={[
-                styles.inspectorStat,
-                {
-                  color:
-                    activeMonth.netSavingsPaise >= 0
-                      ? palette.brandPrimary
-                      : palette.alertCrimson,
-                },
-              ]}>
-              Net {activeMonth.netSavingsPaise >= 0 ? '+' : ''}
-              {formatPaise(activeMonth.netSavingsPaise)}
-            </Text>
-          </View>
-
-          <Pressable
-            onPress={() => drillDownToMonth(activeMonth.monthNumber)}
-            style={({ pressed }) => [
-              styles.drillBtn,
-              { backgroundColor: palette.brandSoft },
-              pressed && styles.pressed,
-            ]}>
-            <Text style={[styles.drillBtnText, { color: palette.brandPrimary }]}>
-              View 30-day daily chart for {activeMonth.monthName}
-            </Text>
-            <ChevronRight color={palette.brandPrimary} size={15} strokeWidth={2.2} />
-          </Pressable>
-        </View>
-      ) : null}
-
-      {!isAnnual && activeDay ? (
-        <View style={[styles.inspectorFooter, { borderTopColor: palette.borderHairline }]}>
-          <View style={styles.inspectorTop}>
-            <Text style={[styles.inspectorTitle, { color: palette.textPrimary }]}>
-              {activeDay.fullLabel} ({activeDay.dayOfWeek})
-            </Text>
-            <Text style={[styles.inspectorCount, { color: palette.textSecondary }]}>
-              {activeDay.transactionCount}{' '}
-              {activeDay.transactionCount === 1 ? 'entry' : 'entries'}
-            </Text>
-          </View>
-
-          <View style={styles.inspectorStatsRow}>
-            <Text style={[styles.inspectorStat, { color: palette.textPrimary }]}>
-              Spent {activeDay.outflowPaise > 0 ? formatPaise(activeDay.outflowPaise) : '₹0'}
-            </Text>
-            <Text style={[styles.inspectorDot, { color: palette.textMuted }]}>•</Text>
-            <Text style={[styles.inspectorStat, { color: palette.incomePositive }]}>
-              Received {activeDay.inflowPaise > 0 ? formatPaise(activeDay.inflowPaise) : '₹0'}
-            </Text>
-            {activeDay.topMerchant ? (
-              <>
-                <Text style={[styles.inspectorDot, { color: palette.textMuted }]}>•</Text>
-                <Text
-                  style={[styles.inspectorStat, { color: palette.textSecondary }]}
-                  numberOfLines={1}>
-                  {activeDay.topMerchant}
-                </Text>
-              </>
-            ) : null}
-          </View>
-
-          <Pressable
-            onPress={backToAnnual}
-            style={({ pressed }) => [
-              styles.drillBtn,
-              { backgroundColor: palette.bgSubtle },
-              pressed && styles.pressed,
-            ]}>
-            <ChevronLeft color={palette.textPrimary} size={15} strokeWidth={2.2} />
-            <Text style={[styles.drillBtnText, { color: palette.textPrimary }]}>
-              Back to yearly overview
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
+            <View style={s.row}>
+              <Text style={[s.value, { color: p.chartIncome }]}>+{money(selected.inflowPaise)}</Text>
+              <Text style={[s.value, { color: p.chartExpense }]}>−{money(selected.outflowPaise)}</Text>
+            </View>
+            <View style={s.row}>
+              <Text style={[s.small, { color: p.textSecondary }]}>{trend ? 'Running savings' : 'Net savings'}</Text>
+              <Text style={[s.bold, { color: p.textPrimary }]}>{money(trend ? selected.cumulativeSavingsPaise : selected.netSavingsPaise)}</Text>
+            </View>
+          </Animated.View>
+        </>
+      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  cardContainer: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 18,
-    gap: 16,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  subtitle: {
-    fontSize: 12.5,
-  },
-  headerControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  fyChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  fyChipText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-  },
-  stepperWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 10,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    gap: 4,
-  },
-  arrowBtn: {
-    padding: 2,
-  },
-  stepperText: {
-    fontSize: 13,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    minWidth: 34,
-    textAlign: 'center',
-  },
-  segmentedBar: {
-    flexDirection: 'row',
-    borderRadius: 12,
-    padding: 3,
-    gap: 4,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 9,
-  },
-  segmentBtnActiveShadow: {
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  segmentText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  segmentTextActive: {
-    fontWeight: '600',
-  },
-  summaryStrip: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-  },
-  summaryCol: {
-    gap: 2,
-  },
-  summaryLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  summaryValue: {
-    fontSize: 17,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  chartArea: {
-    position: 'relative',
-  },
-  chartLoader: {
-    height: CHART_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  xAxisRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: PADDING.horizontal - 4,
-    paddingTop: 2,
-  },
-  xTouch: {
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    alignItems: 'center',
-  },
-  xText: {
-    fontSize: 11,
-  },
-  legendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  inspectorFooter: {
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 8,
-  },
-  inspectorTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  inspectorTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  inspectorCount: {
-    fontSize: 12.5,
-  },
-  inspectorStatsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 6,
-  },
-  inspectorStat: {
-    fontSize: 13,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  inspectorDot: {
-    fontSize: 12,
-  },
-  drillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 12,
-    marginTop: 2,
-  },
-  drillBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+const s = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' },
+  heading: { fontWeight: '700', fontSize: 19 },
+  toggle: { flexDirection: 'row', padding: 3, borderRadius: 14 },
+  tab: { borderRadius: 11, paddingHorizontal: 13, minHeight: 36, justifyContent: 'center' },
+  period: { alignItems: 'center', gap: 2 },
+  arrow: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  small: { fontSize: 12, fontWeight: '500' },
+  bold: { fontWeight: '700', fontSize: 15, fontVariant: ['tabular-nums'] },
+  metric: { flex: 1, alignItems: 'center', gap: 4, padding: 8, borderRadius: 14, borderWidth: 1 },
+  chart: { flexDirection: 'row', paddingVertical: 4 },
+  viewport: { flex: 1 },
+  tick: { position: 'absolute', left: 0, right: 6, marginTop: 8, fontSize: 11, lineHeight: 18 },
+  grid: { position: 'absolute', left: 0, right: 0, marginTop: 8, height: 1 },
+  bars: { height, flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
+  highlight: { position: 'absolute', top: 0, bottom: 0, borderRadius: 12, opacity: 0.65 },
+  date: { fontSize: 12, fontWeight: '600', paddingVertical: 9 },
+  detail: { borderRadius: 16, padding: 14, gap: 8 },
+  value: { fontWeight: '600', fontSize: 14, fontVariant: ['tabular-nums'] },
+  empty: { minHeight: 210, alignItems: 'center', justifyContent: 'center', gap: 10 },
 });

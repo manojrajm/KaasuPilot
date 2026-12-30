@@ -1,10 +1,15 @@
+import { MotionButton } from '@/components/ui/Motion';
+import { themedStyles } from '@/hooks/useAppTheme';
+import { useReducedMotion } from 'react-native-reanimated';
 import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
+  Animated,
+  useWindowDimensions,
+  ScrollView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +22,7 @@ import { Transaction } from '@/domain/types';
 import { useAccounts } from '@/hooks/useAccounts';
 
 interface TransactionDetailModalProps {
+  originY?: number;
   visible: boolean;
   transaction: Transaction | null;
   onClose: () => void;
@@ -24,16 +30,44 @@ interface TransactionDetailModalProps {
 }
 
 export function TransactionDetailModal({
+  originY,
   visible,
   transaction,
   onClose,
   onDelete,
 }: TransactionDetailModalProps) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { byId: accountsById } = useAccounts();
   const { byId: categoriesById } = useCategories();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [showSplitModal, setShowSplitModal] = useState(false);
+
+  const [sheetHeight, setSheetHeight] = useState(0);
+  const { height } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const [progress] = useState(() => new Animated.Value(0));
+  const [depth] = useState(() => new Animated.Value(1));
+
+  React.useEffect(() => {
+    if (!visible) {
+      progress.setValue(0);
+      return;
+    }
+    const entry = Animated.timing(progress, {
+      toValue: 1, duration: reduced ? 0 : 280, useNativeDriver: true,
+    });
+    entry.start();
+    return () => entry.stop();
+  }, [visible, reduced, progress]);
+
+  React.useEffect(() => {
+    const scale = Animated.timing(depth, {
+      toValue: showSplitModal ? 0.96 : 1, duration: reduced ? 0 : 160, useNativeDriver: true,
+    });
+    scale.start();
+    return () => scale.stop();
+  }, [showSplitModal, reduced, depth]);
 
   if (!visible || !transaction) return null;
 
@@ -66,167 +100,94 @@ export function TransactionDetailModal({
   };
 
   const handleClose = () => {
-    setConfirmingDelete(false);
-    onClose();
+    Animated.timing(progress, {
+      toValue: 0, duration: reduced ? 0 : 210, useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) {
+        setConfirmingDelete(false);
+        onClose();
+      }
+    });
   };
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [originY == null ? 48 : originY - (height - sheetHeight + 58), 0],
+  });
+  const scale = Animated.multiply(depth, progress.interpolate({
+    inputRange: [0, 1], outputRange: [0.94, 1],
+  }));
 
   return (
     <Modal
       visible={visible}
-      animationType="fade"
+      animationType="none"
       transparent
       onRequestClose={handleClose}>
-      <Pressable onPress={handleClose} style={styles.modalOverlay}>
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
-          style={[
-            styles.cockpitCard,
-            isIncome ? styles.cockpitIncome : styles.cockpitExpense,
-            { marginBottom: Math.max(insets.bottom, 16) },
-          ]}>
-          {/* Top Sheet Header */}
-          <View style={styles.cardHeader}>
-            <View style={styles.vaultPill}>
-              <View
-                style={[
-                  styles.vaultDot,
-                  isIncome ? styles.vaultDotIncome : styles.vaultDotExpense,
-                ]}
-              />
-              <Text style={styles.vaultText}>
-                {transaction.status.toUpperCase()} • ON-DEVICE
-              </Text>
+      <Animated.View style={[styles.modalOverlay, { opacity: progress }]}>
+        <Pressable onPress={handleClose} style={StyleSheet.absoluteFill} accessible={false} />
+        <Animated.View
+          onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
+          style={[styles.sheet, {
+            paddingBottom: Math.max(insets.bottom, 16),
+            transform: reduced ? [] : [{ translateY }, { scale }],
+          }]}>
+          <View style={styles.handle} />
+          <View style={styles.header}>
+            <Category3DIcon emoji={category.emoji} color={category.color}
+              gradientColors={category.gradientColors} size={44} />
+            <View style={styles.name}>
+              <Text style={styles.title} numberOfLines={2}>{transaction.merchant}</Text>
+              <Text style={styles.label}>{category.name}</Text>
             </View>
-
-            <Pressable onPress={handleClose} style={styles.closeBtn} hitSlop={10}>
-              <Text style={styles.closeBtnText}>✕</Text>
-            </Pressable>
-          </View>
-
-          {/* Centered 3D Category Icon */}
-          <View style={styles.iconSection}>
-            <View
-              style={[
-                styles.iconGlowRing,
-                isIncome ? styles.iconGlowIncome : styles.iconGlowExpense,
-              ]}>
-              <Category3DIcon
-                emoji={category.emoji}
-                color={category.color}
-                gradientColors={category.gradientColors}
-                size={58}
-                selected={true}
-              />
-            </View>
-
-            <Text style={styles.merchantTitle} numberOfLines={1}>
-              {transaction.merchant}
+            <Text adjustsFontSizeToFit numberOfLines={1}
+              style={[styles.amount, isIncome && styles.income]}>
+              {isIncome ? '+ ' : '- '}{formatPaise(transaction.amountPaise, { showPaise: true })}
             </Text>
-
-            <View style={styles.categoryPill}>
-              <Text style={styles.categoryPillText}>
-                {category.name} • {isIncome ? 'Inflow' : 'Outflow'}
-              </Text>
-            </View>
+            <MotionButton accessibilityLabel="Close" onPress={handleClose} style={styles.close}>
+              <Text style={styles.title}>{'\u00d7'}</Text>
+            </MotionButton>
           </View>
-
-          {/* Hero Amount Display */}
-          <View
-            style={[
-              styles.amountHeroBox,
-              isIncome ? styles.amountHeroIncome : styles.amountHeroExpense,
-            ]}>
-            <Text
-              style={[
-                styles.amountValueText,
-                isIncome ? styles.amountValueIncome : styles.amountValueExpense,
-              ]}>
-              {isIncome ? '+ ' : '- '}
-              {formatPaise(transaction.amountPaise)}
-            </Text>
-            <Text style={styles.amountCurrencyLabel}>INDIAN RUPEES (INR)</Text>
-          </View>
-
-          {/* Telemetry Flight-Recorder Grid */}
-          <View style={styles.telemetryGrid}>
-            <View style={styles.telemetryCell}>
-              <Text style={styles.cellLabel}>TIMESTAMP</Text>
-              <Text style={styles.cellValue}>
-                {formattedDate} • {formattedTime}
-              </Text>
+          <ScrollView contentContainerStyle={styles.content}>
+            <Animated.View style={[styles.fields, { opacity: progress.interpolate({
+              inputRange: [0, 0.55, 1], outputRange: [0, 0, 1],
+            }) }]}>
+              {[
+                ['Date', formattedDate + ' at ' + formattedTime],
+                ['Account', accountName],
+                ['Status', transaction.status === 'pending_review' ? 'Pending review' : transaction.status],
+                ['Note', transaction.note],
+                ['Tax deduction', transaction.taxTag ? 'Section ' + transaction.taxTag : null],
+              ].map(([label, value]) => value ? (
+                <View key={label} style={styles.row}>
+                  <Text style={styles.label}>{label}</Text>
+                  <Text style={styles.value}>{value}</Text>
+                </View>
+              ) : null)}
+            </Animated.View>
+            {canSplit && !confirmingDelete && (
+              <MotionButton onPress={() => setShowSplitModal(true)} style={styles.primary}>
+                <Text style={styles.primaryText}>Split with friends</Text>
+              </MotionButton>
+            )}
+            {confirmingDelete && (
+              <Text accessibilityLiveRegion="polite" style={styles.title}>Delete this entry?</Text>
+            )}
+            <View style={styles.actions}>
+              <MotionButton onPress={confirmingDelete ? () => setConfirmingDelete(false) : handleClose}
+                style={styles.secondary}>
+                <Text style={styles.label}>{confirmingDelete ? 'Cancel' : 'Close'}</Text>
+              </MotionButton>
+              <MotionButton onPress={handleDelete} style={[styles.secondary, styles.danger]}>
+                <Text style={styles.dangerText}>{confirmingDelete ? 'Delete entry' : 'Delete'}</Text>
+              </MotionButton>
             </View>
-
-            <View style={styles.telemetryCell}>
-              <Text style={styles.cellLabel}>ACCOUNT</Text>
-              <Text style={styles.cellValue} numberOfLines={1}>
-                {accountName}
-              </Text>
-            </View>
-
-            {transaction.note ? (
-              <View style={[styles.telemetryCell, styles.cellFullWidth]}>
-                <Text style={styles.cellLabel}>REMARK / NOTE</Text>
-                <Text style={styles.cellValue}>{transaction.note}</Text>
-              </View>
-            ) : null}
-
-            {transaction.taxTag ? (
-              <View style={styles.telemetryCell}>
-                <Text style={styles.cellLabel}>TAX DEDUCTION</Text>
-                <Text style={[styles.cellValue, styles.taxValue]}>
-                  Section {transaction.taxTag} Eligible
-                </Text>
-              </View>
-            ) : null}
-
-            <View style={[styles.telemetryCell, styles.cellFullWidth]}>
-              <Text style={styles.cellLabel}>SECURITY VAULT</Text>
-              <Text style={styles.cellValueDim}>
-                🔒 100% Offline • Stored strictly on device • Zero cloud sync
-              </Text>
-            </View>
-          </View>
-
-          {/* Split Action for Confirmed / SMS Debit Transactions */}
-          {canSplit ? (
-            <Pressable
-              onPress={() => setShowSplitModal(true)}
-              style={({ pressed }) => [styles.splitActionBtn, pressed && styles.btnPressed]}>
-              <Text style={styles.splitActionBtnText}>Split this bill with friends</Text>
-            </Pressable>
-          ) : null}
-
-          {/* Action Row: Close vs Delete Transaction */}
-          <View style={styles.actionRow}>
-            <Pressable
-              onPress={handleClose}
-              style={({ pressed }) => [
-                styles.secondaryBtn,
-                pressed && styles.btnPressed,
-              ]}>
-              <Text style={styles.secondaryBtnText}>Close</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={handleDelete}
-              style={({ pressed }) => [
-                styles.deleteBtn,
-                confirmingDelete && styles.deleteBtnConfirming,
-                pressed && styles.btnPressed,
-              ]}>
-              <Text
-                style={[
-                  styles.deleteBtnText,
-                  confirmingDelete && styles.deleteBtnTextConfirming,
-                ]}>
-                {confirmingDelete ? '⚠️ Confirm Delete?' : '🗑️ Delete'}
-              </Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Pressable>
+          </ScrollView>
+        </Animated.View>
+      </Animated.View>
 
       <SplitExistingTxnModal
+        nested
         visible={showSplitModal}
         transaction={transaction}
         accountName={accountName}
@@ -240,236 +201,45 @@ export function TransactionDetailModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
+    flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: palette.bgModalOverlay,
   },
-  cockpitCard: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: '#0D111A',
-    borderRadius: 28,
-    padding: 22,
-    borderWidth: 1.6,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.65,
-    shadowRadius: 24,
-    elevation: 18,
-    gap: 16,
+  sheet: {
+    width: '100%', maxWidth: 560, maxHeight: '88%', backgroundColor: palette.bgSurface,
+    borderTopLeftRadius: 28, borderTopRightRadius: 28,
   },
-  cockpitIncome: {
-    borderColor: 'rgba(0, 230, 118, 0.35)',
+  handle: {
+    width: 40, height: 4, borderRadius: 2, alignSelf: 'center',
+    backgroundColor: palette.borderStrong, marginTop: 12,
   },
-  cockpitExpense: {
-    borderColor: 'rgba(255, 59, 48, 0.35)',
+  header: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 10 },
+  name: { flex: 1, gap: 3 },
+  title: { fontSize: 17, fontWeight: '600', color: palette.textPrimary },
+  label: { fontSize: 14, lineHeight: 22, color: palette.textSecondary },
+  amount: {
+    fontSize: 19, fontWeight: '600', fontVariant: ['tabular-nums'],
+    maxWidth: '40%', color: palette.textPrimary,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  income: { color: palette.incomePositive },
+  close: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 20, gap: 12, paddingBottom: 8 },
+  fields: { marginBottom: 8 },
+  row: {
+    flexDirection: 'row', gap: 16, alignItems: 'baseline', paddingVertical: 13,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.borderHairline,
   },
-  vaultPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 3.5,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  value: { flex: 1, textAlign: 'right', color: palette.textPrimary, fontSize: 15, fontWeight: '500' },
+  actions: { flexDirection: 'row', gap: 12 },
+  primary: {
+    borderRadius: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: palette.brandPrimary,
   },
-  vaultDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  primaryText: { color: palette.textInverse, fontSize: 16, fontWeight: '600' },
+  secondary: {
+    flex: 1, backgroundColor: palette.bgSubtle, minHeight: 48, padding: 10,
+    alignItems: 'center', justifyContent: 'center', borderRadius: 14,
   },
-  vaultDotIncome: {
-    backgroundColor: '#00E676',
-  },
-  vaultDotExpense: {
-    backgroundColor: '#FF3B30',
-  },
-  vaultText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#8E9BB0',
-    letterSpacing: 0.8,
-  },
-  closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeBtnText: {
-    fontSize: 13,
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  iconSection: {
-    alignItems: 'center',
-    gap: 6,
-  },
-  iconGlowRing: {
-    padding: 6,
-    borderRadius: 24,
-    borderWidth: 1.5,
-  },
-  iconGlowIncome: {
-    borderColor: 'rgba(0, 230, 118, 0.4)',
-    backgroundColor: 'rgba(0, 230, 118, 0.08)',
-  },
-  iconGlowExpense: {
-    borderColor: 'rgba(255, 184, 0, 0.4)',
-    backgroundColor: 'rgba(255, 184, 0, 0.08)',
-  },
-  merchantTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.3,
-    marginTop: 4,
-  },
-  categoryPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    paddingHorizontal: 12,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  categoryPillText: {
-    fontSize: 11,
-    color: '#8E9BB0',
-    fontWeight: '600',
-  },
-  amountHeroBox: {
-    borderRadius: 18,
-    paddingVertical: 14,
-    alignItems: 'center',
-    borderWidth: 1.2,
-  },
-  amountHeroIncome: {
-    backgroundColor: 'rgba(0, 230, 118, 0.08)',
-    borderColor: 'rgba(0, 230, 118, 0.25)',
-  },
-  amountHeroExpense: {
-    backgroundColor: 'rgba(255, 59, 48, 0.08)',
-    borderColor: 'rgba(255, 59, 48, 0.25)',
-  },
-  amountValueText: {
-    fontSize: 30,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  amountValueIncome: {
-    color: '#00E676',
-  },
-  amountValueExpense: {
-    color: '#FFFFFF',
-  },
-  amountCurrencyLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 1.2,
-    marginTop: 2,
-  },
-  telemetryGrid: {
-    backgroundColor: '#0F131C',
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    gap: 10,
-  },
-  telemetryCell: {
-    gap: 2,
-  },
-  cellFullWidth: {
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.04)',
-    paddingTop: 8,
-  },
-  cellLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#65738E',
-    letterSpacing: 0.8,
-  },
-  cellValue: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  taxValue: {
-    color: '#FFB800',
-  },
-  cellValueDim: {
-    fontSize: 11,
-    color: '#8E9BB0',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
-  },
-  secondaryBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  secondaryBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#8E9BB0',
-  },
-  deleteBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 59, 48, 0.14)',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 59, 48, 0.4)',
-  },
-  deleteBtnConfirming: {
-    backgroundColor: '#FF3B30',
-    borderColor: '#FF3B30',
-  },
-  deleteBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FF6B6B',
-  },
-  deleteBtnTextConfirming: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  splitActionBtn: {
-    backgroundColor: 'rgba(15, 118, 110, 0.2)',
-    borderRadius: 14,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(20, 184, 166, 0.45)',
-  },
-  splitActionBtnText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#2DD4BF',
-  },
-  btnPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
-  },
-});
+  danger: { backgroundColor: palette.alertSoft },
+  dangerText: { color: palette.alertCrimson, fontSize: 14, fontWeight: '600' },
+}));

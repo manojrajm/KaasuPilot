@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Bell, ChevronRight, EyeOff, ShieldCheck, Timer } from 'lucide-react-native';
 
 import { SecuritySettings } from '@/domain/profile/types';

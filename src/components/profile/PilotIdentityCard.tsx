@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Camera, Pencil } from 'lucide-react-native';
 
 import { UserProfile } from '@/domain/profile/types';

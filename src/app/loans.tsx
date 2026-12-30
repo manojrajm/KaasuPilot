@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { TabPage } from '@/components/ui/Presentation';
+import React, { useMemo, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
-  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,24 +57,6 @@ export default function LoansScreen() {
     visible: false,
     title: '',
   });
-
-  const [fadeAnim] = useState(() => new Animated.Value(0));
-  const [slideAnim] = useState(() => new Animated.Value(12));
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [fadeAnim, slideAnim]);
 
   const activeLoans = loans.filter((l) => l.status === 'active' && l.balancePaise > 0);
   const totalDebtPaise = activeLoans.reduce((sum, l) => sum + l.balancePaise, 0);
@@ -183,7 +165,7 @@ export default function LoansScreen() {
   };
 
   return (
-    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
+    <TabPage index={2} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
@@ -196,22 +178,15 @@ export default function LoansScreen() {
         nestedScrollEnabled={true}
         showsVerticalScrollIndicator={true}
         bounces={true}>
-        <Animated.View
-          style={[
-            styles.contentWrapper,
-            {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }],
-            },
-          ]}>
+        <View style={styles.contentWrapper}>
           {/* 1. Header */}
           <View style={styles.headerBar}>
-            <View style={{ gap: 2 }}>
+            <View style={{ gap: 2, flex: 1 }}>
               <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
                 Loans & EMIs
               </Text>
               <Text style={[styles.headerSub, { color: palette.textSecondary }]}>
-                Schedules, prepayments, and due dates
+                Payments and due dates
               </Text>
             </View>
 
@@ -220,8 +195,8 @@ export default function LoansScreen() {
                 onPress={() => router.push('/loan-form')}
                 style={[styles.addBtn, { backgroundColor: palette.brandPrimary }]}
                 hitSlop={8}>
-                <Plus color="#FFFFFF" size={16} strokeWidth={2.4} />
-                <Text style={styles.addBtnText}>Add</Text>
+                <Plus color={palette.textInverse} size={16} strokeWidth={2.4} />
+                <Text style={[styles.addBtnText, { color: palette.textInverse }]}>Add</Text>
               </Pressable>
 
               <Pressable
@@ -426,7 +401,7 @@ export default function LoansScreen() {
               ) : null}
             </>
           )}
-        </Animated.View>
+        </View>
       </ScrollView>
 
       <PrepaymentSimulatorModal
@@ -451,7 +426,7 @@ export default function LoansScreen() {
         accentColor={hudModal.accentColor}
         onClose={() => setHudModal((prev) => ({ ...prev, visible: false }))}
       />
-    </View>
+    </TabPage>
   );
 }
 
@@ -469,7 +444,7 @@ const styles = StyleSheet.create({
   contentWrapper: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: 14,
+    gap: 16,
   },
   headerBar: {
     flexDirection: 'row',
@@ -478,7 +453,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 28,
+    lineHeight: 38,
     fontWeight: '700',
     letterSpacing: -0.5,
   },

@@ -15,7 +15,7 @@ export interface VideoSplashOverlayProps {
 
 export function VideoSplashOverlay({ onFinish }: VideoSplashOverlayProps) {
   const [visible, setVisible] = useState(true);
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(1));
   const insets = useSafeAreaInsets();
   const hasFinishedRef = useRef(false);
 

@@ -1,4 +1,7 @@
+import { sheetIn } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
 import React, { useEffect, useRef, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Alert,
   Modal,
@@ -6,7 +9,6 @@ import {
   Pressable,
   Share,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -118,7 +120,7 @@ export function ShareAppModal({ visible, onClose }: ShareAppModalProps) {
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="none"
       statusBarTranslucent
       onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -127,7 +129,7 @@ export function ShareAppModal({ visible, onClose }: ShareAppModalProps) {
           onPress={onClose}
         />
 
-        <View
+        <Animated.View entering={sheetIn}
           style={[
             styles.sheet,
             {
@@ -295,7 +297,7 @@ export function ShareAppModal({ visible, onClose }: ShareAppModalProps) {
               <ChevronRight color={palette.textSecondary} size={17} strokeWidth={2} />
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

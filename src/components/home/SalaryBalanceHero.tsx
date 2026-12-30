@@ -1,6 +1,10 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path } from 'react-native-svg';
+import Animated, { useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Calendar, ChevronRight, PiggyBank, Sparkles } from 'lucide-react-native';
 
 import { BankCard } from '@/components/cards/BankCard';
@@ -11,6 +15,8 @@ import { Account } from '@/domain/types';
 import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface SalaryBalanceHeroProps {
+  scrollDistance: SharedValue<number>;
+  onPosition: (y: number) => void;
   salaryCard: Account | null;
   userName?: string;
   availablePaise: Paise;
@@ -39,10 +45,30 @@ export function SalaryBalanceHero({
   daysToNextSalary,
   savingsPaise,
   nextSalaryDateStr,
+  scrollDistance,
+  onPosition,
   width = 340,
 }: SalaryBalanceHeroProps) {
   const router = useRouter();
-  const { palette } = useAppTheme();
+  const { palette, experience } = useAppTheme();
+
+  const reduced = useReducedMotion();
+  const dimensional = experience.threeVaultEnabled && !reduced;
+  const depth = useAnimatedStyle(() => {
+    const t = reduced ? 0 : Math.max(0, Math.min(1, scrollDistance.value / 96));
+    return {
+      transform: [
+        { perspective: 1100 },
+        { rotateX: (dimensional ? t * 4 : 0) + 'deg' },
+        { scale: 1 - t * 0.04 },
+      ],
+      opacity: 1 - Math.max(0, t * 3 - 2) * 0.35,
+    };
+  });
+
+  const wing = useAnimatedStyle(() => ({
+    transform: [{ translateY: reduced ? 0 : Math.min(12, Math.max(0, scrollDistance.value / 4)) }],
+  }));
 
   const formattedAvailable = formatPaise(availablePaise);
   const clampedProgress = Math.min(100, Math.max(0, usedPercent));
@@ -56,59 +82,50 @@ export function SalaryBalanceHero({
     : palette.brandPrimary;
 
   return (
-    <View style={[styles.container, { width }]}>
+    <View onLayout={(event) => onPosition(event.nativeEvent.layout.y)} style={[styles.container, { width }]}>
       {/* 1. Primary Balance Card */}
-      {salaryCard ? (
-        <BankCard
-          {...cardPropsFromAccount(salaryCard)}
-          holderName={displayName.toUpperCase()}
-          centerLabel="AVAILABLE BALANCE"
-          centerValue={formattedAvailable}
-          centerValueColor={isOverspent ? '#F87171' : undefined}
-          width={width}
-          onPress={() => router.push({ pathname: '/cards/[id]', params: { id: salaryCard.id } })}
-        />
-      ) : (
-        <View
-          style={[
-            styles.balanceCard,
-            {
-              width,
-              backgroundColor: palette.bgSurface,
-              borderColor: palette.borderHairline,
-              shadowColor: palette.shadowColor,
-            },
-          ]}>
-          <View style={styles.cardHeader}>
-            <Text style={[styles.balanceCaption, { color: palette.textSecondary }]}>
-              Available balance
+      <Animated.View style={depth}>
+        {salaryCard ? (
+          <BankCard
+            {...cardPropsFromAccount(salaryCard)}
+            holderName={displayName.toUpperCase()}
+            centerLabel="Cycle balance"
+            centerValue={formattedAvailable}
+            centerValueColor={isOverspent ? '#F87171' : undefined}
+            width={width}
+            onPress={() => router.push({ pathname: '/cards/[id]', params: { id: salaryCard.id } })}
+          />
+        ) : (
+          <LinearGradient
+            colors={['#263F79', '#172D5C', '#101B38']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.balanceCard, { width }]}>
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, wing]}>
+              <Svg width="100%" height="100%" viewBox="0 0 350 186" preserveAspectRatio="none">
+                <Path d="M-24 165 Q245 142 373 -18 L249 205 Z" fill="#648FFF" opacity={0.10} />
+                <Path d="M-24 165 Q245 142 373 -18 L249 205" stroke="#9DBFFF" strokeWidth={1} opacity={0.42} fill="none" />
+                <Path d="M42 207 Q239 167 373 -18 L292 205" stroke="#D1E3FF" strokeWidth={1} opacity={0.26} fill="none" />
+              </Svg>
+            </Animated.View>
+            <View style={styles.cardHeader}>
+              <Text style={[styles.balanceCaption, { color: '#D7E4FF' }]}>Cycle balance</Text>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/cards/new')}
+                hitSlop={10} style={({ pressed }) => [styles.linkCardBtn, pressed && styles.pressed]}>
+                <Text style={[styles.linkCardText, { color: '#FFFFFF' }]}>Link card</Text>
+                <ChevronRight color="#FFFFFF" size={14} />
+              </Pressable>
+            </View>
+            <Text numberOfLines={1} adjustsFontSizeToFit
+              style={[styles.heroAmount, { color: isOverspent ? '#FFB7AF' : '#FFFFFF' }]}>
+              {formattedAvailable}
             </Text>
-            <Pressable
-              onPress={() => router.push('/cards/new')}
-              hitSlop={8}
-              style={[styles.linkCardBtn, { backgroundColor: palette.brandSoft }]}>
-              <Text style={[styles.linkCardText, { color: palette.brandPrimary }]}>
-                Link card
-              </Text>
-              <ChevronRight color={palette.brandPrimary} size={13} strokeWidth={2.2} />
-            </Pressable>
-          </View>
-
-          <Text
-            style={[
-              styles.heroAmount,
-              { color: isOverspent ? palette.alertCrimson : palette.textPrimary },
-            ]}>
-            {formattedAvailable}
-          </Text>
-
-          <Text style={[styles.cardSubtitle, { color: palette.textSecondary }]}>
-            {salaryPaise > 0
-              ? `${displayName} • Current salary cycle`
-              : 'Add your monthly salary in Profile to track your cycle'}
-          </Text>
-        </View>
-      )}
+            <Text style={[styles.cardSubtitle, { color: '#D7E4FF' }]}>
+              {salaryPaise > 0 ? displayName : 'Set your salary in Profile to track this cycle'}
+            </Text>
+          </LinearGradient>
+        )}
+      </Animated.View>
 
       {/* 2. Setup Salary Prompt (if not configured) */}
       {salaryPaise <= 0 ? (
@@ -130,7 +147,7 @@ export function SalaryBalanceHero({
               Set your monthly salary
             </Text>
             <Text style={[styles.setupSub, { color: palette.textSecondary }]}>
-              Track your daily safe spend and salary cycle automatically
+              Choose your salary day and monthly income
             </Text>
           </View>
           <ChevronRight color={palette.textSecondary} size={18} strokeWidth={2} />
@@ -150,7 +167,7 @@ export function SalaryBalanceHero({
         {/* Progress Header */}
         <View style={styles.progressHeader}>
           <Text style={[styles.progressLabel, { color: palette.textSecondary }]}>
-            Monthly budget used
+            Salary cycle
           </Text>
           <Text style={[styles.progressPercent, { color: progressColor }]}>
             {isOverspent ? 'Over budget' : `${Math.round(usedPercent)}% used`}
@@ -234,14 +251,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   balanceCard: {
-    borderRadius: 20,
-    borderWidth: 1,
+    minHeight: 184,
     padding: 20,
-    gap: 8,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
+    borderRadius: 24,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -253,6 +268,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   linkCardBtn: {
+    backgroundColor: 'rgba(255,255,255,0.13)',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
@@ -265,7 +281,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   heroAmount: {
-    fontSize: 34,
+    fontSize: 40,
+    lineHeight: 48,
     fontWeight: '700',
     letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
@@ -301,14 +318,10 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
-    gap: 12,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    gap: 10,
   },
   progressHeader: {
     flexDirection: 'row',
@@ -325,7 +338,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   track: {
-    height: 7,
+    height: 6,
     borderRadius: 4,
     overflow: 'hidden',
   },
@@ -342,7 +355,7 @@ const styles = StyleSheet.create({
   },
   metricCell: {
     flex: 1,
-    minWidth: 72,
+    minWidth: 100,
     gap: 2,
   },
   metricLabel: {
@@ -350,7 +363,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   metricValue: {
-    fontSize: 14.5,
+    fontSize: 16,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },

@@ -1,4 +1,8 @@
+import { themedStyles } from '@/hooks/useAppTheme';
+import { sheetIn } from '@/components/ui/Motion';
+import Animated from 'react-native-reanimated';
 import React, { useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Alert,
   Modal,
@@ -6,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -29,6 +32,7 @@ import {
 import { SplitExpense, SplitMode, Transaction } from '@/domain/types';
 
 interface SplitExistingTxnModalProps {
+  nested?: boolean;
   visible: boolean;
   transaction: Transaction | null;
   accountName?: string;
@@ -40,6 +44,7 @@ interface SplitExistingTxnModalProps {
 }
 
 export function SplitExistingTxnModal({
+  nested = false,
   visible,
   transaction,
   accountName,
@@ -49,6 +54,7 @@ export function SplitExistingTxnModal({
   onClose,
   onSplitComplete,
 }: SplitExistingTxnModalProps) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [splitMode, setSplitMode] = useState<SplitMode>('equal');
   const [friends, setFriends] = useState<SplitFriendDraft[]>([
@@ -148,13 +154,13 @@ export function SplitExistingTxnModal({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="none"
       statusBarTranslucent
       onRequestClose={resetAndClose}>
       <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={resetAndClose} />
+        <Pressable style={[styles.backdrop, nested && { backgroundColor: 'transparent' }]} onPress={resetAndClose} />
 
-        <View
+        <Animated.View entering={sheetIn}
           style={[
             styles.sheet,
             { paddingBottom: Math.max(insets.bottom, 18) + 8 },
@@ -242,13 +248,13 @@ export function SplitExistingTxnModal({
               </Pressable>
             </>
           )}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -259,14 +265,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    backgroundColor: palette.bgModalOverlay,
   },
   sheet: {
-    backgroundColor: '#0D111A',
+    backgroundColor: palette.bgSurface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
     paddingHorizontal: 18,
     paddingTop: 18,
     gap: 14,
@@ -281,18 +287,18 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   subtitle: {
     fontSize: 12.5,
-    color: '#8A96AD',
+    color: palette.textSecondary,
     marginTop: 2,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -302,11 +308,11 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 12.5,
-    color: '#FF6B61',
+    color: palette.alertCrimson,
     fontWeight: '600',
   },
   confirmBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: palette.brandPrimary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
@@ -314,10 +320,10 @@ const styles = StyleSheet.create({
   confirmBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   waList: {
-    backgroundColor: '#121826',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -332,18 +338,18 @@ const styles = StyleSheet.create({
   waName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   waAmount: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#00F0FF',
+    color: palette.brandPrimary,
   },
   waBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 230, 118, 0.14)',
+    backgroundColor: palette.brandSoft,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
@@ -351,10 +357,10 @@ const styles = StyleSheet.create({
   waBtnText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   doneBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: palette.brandPrimary,
     borderRadius: 14,
     paddingVertical: 13,
     alignItems: 'center',
@@ -362,9 +368,9 @@ const styles = StyleSheet.create({
   doneBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   pressed: {
     opacity: 0.8,
   },
-});
+}));

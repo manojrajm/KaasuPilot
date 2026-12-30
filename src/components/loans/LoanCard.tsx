@@ -1,5 +1,7 @@
+import { MotionButton } from '@/components/ui/Motion';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { StyleSheet, View } from 'react-native';
 import { Calendar, Car, Check, Coins, CreditCard, Home, Pencil, Zap } from 'lucide-react-native';
 
 import { formatPaise } from '@/domain/money/format';
@@ -68,16 +70,15 @@ export function LoanCard({
             </Text>
           </View>
           {onEdit ? (
-            <Pressable
+            <MotionButton
               onPress={() => onEdit(loan)}
               hitSlop={8}
-              style={({ pressed }) => [
+              style={[
                 styles.editPill,
                 { backgroundColor: palette.bgSubtle },
-                pressed && styles.pressed,
               ]}>
               <Pencil color={palette.textSecondary} size={14} strokeWidth={2} />
-            </Pressable>
+            </MotionButton>
           ) : null}
         </View>
       </View>
@@ -144,41 +145,38 @@ export function LoanCard({
 
       {/* Actions */}
       <View style={[styles.actionsRow, { borderTopColor: palette.borderHairline }]}>
-        <Pressable
+        <MotionButton
           onPress={() => onViewSchedule(loan)}
-          style={({ pressed }) => [
+          style={[
             styles.secondaryBtn,
             { backgroundColor: palette.bgSubtle },
-            pressed && styles.pressed,
           ]}>
           <Calendar color={palette.textPrimary} size={14} strokeWidth={2} />
           <Text style={[styles.secondaryBtnText, { color: palette.textPrimary }]}>
             Schedule
           </Text>
-        </Pressable>
+        </MotionButton>
 
-        <Pressable
+        <MotionButton
           onPress={() => onOpenPrepay(loan)}
-          style={({ pressed }) => [
+          style={[
             styles.secondaryBtn,
             { backgroundColor: palette.bgSubtle },
-            pressed && styles.pressed,
           ]}>
           <Zap color={palette.brandPrimary} size={14} strokeWidth={2} />
           <Text style={[styles.secondaryBtnText, { color: palette.brandPrimary }]}>
             Prepay
           </Text>
-        </Pressable>
+        </MotionButton>
 
-        <Pressable
+        <MotionButton
           disabled={isPaidOff}
           onPress={() => onMarkPaid(loan.id)}
-          style={({ pressed }) => [
+          style={[
             styles.payBtn,
             {
               backgroundColor: isPaidOff ? palette.bgSubtle : palette.brandPrimary,
             },
-            pressed && !isPaidOff && styles.pressed,
           ]}>
           <Check
             color={isPaidOff ? palette.incomePositive : '#FFFFFF'}
@@ -192,7 +190,7 @@ export function LoanCard({
             ]}>
             {isPaidOff ? 'Closed' : 'Mark paid'}
           </Text>
-        </Pressable>
+        </MotionButton>
       </View>
     </View>
   );
@@ -352,8 +350,5 @@ const styles = StyleSheet.create({
   payBtnText: {
     fontSize: 13,
     fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.78,
   },
 });

@@ -1,4 +1,8 @@
+import { themedStyles } from '@/hooks/useAppTheme';
+import { useSheetDrag } from '@/components/ui/Motion';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import React, { useEffect, useState } from 'react';
+import { Text } from '@/components/ui/Typography';
 import {
   Alert,
   Modal,
@@ -6,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -52,6 +55,7 @@ export function SmsReviewModal({
   onApprove,
   onDismiss,
 }: SmsReviewModalProps) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { expenseCategories, incomeCategories } = useCategories();
   const [cardEdits, setCardEdits] = useState<Record<string, CardEditState>>({});
@@ -150,29 +154,35 @@ export function SmsReviewModal({
   const cardAccount = accounts.find((a) => a.type === 'card' || a.lastFourDigits);
   const sampleCardLabel = cardAccount?.name || 'Saved Card';
 
+  const drag = useSheetDrag(onClose);
+  const nested = !!(splitTarget || linkTarget);
+  const depth = useAnimatedStyle(() => ({
+    transform: [{ scale: withTiming(nested ? 0.96 : 1, { duration: 160 }) }],
+  }));
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="none" transparent onShow={drag.prepare} onRequestClose={drag.dismiss}>
       <View style={styles.overlay}>
-        <Pressable style={styles.dismissBackdrop} onPress={onClose} />
-        <View style={styles.sheet}>
+        <Pressable style={styles.dismissBackdrop} onPress={drag.dismiss} />
+        <Animated.View style={[styles.sheet, nested ? depth : drag.dragStyle]}>
           {/* Top Drag Handle Indicator */}
-          <View style={styles.dragHandleContainer}>
+          <View {...drag.panHandlers} style={styles.dragHandleContainer}>
             <View style={styles.dragHandleBar} />
           </View>
 
           {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
+          <View {...drag.panHandlers} style={styles.header}>
+            <View style={[styles.headerLeft, { flexShrink: 1 }]}>
               <View style={styles.smsBadge}>
                 <Text style={styles.smsBadgeIcon}>📬</Text>
-                <Text style={styles.smsBadgeText}>SMS INTELLIGENCE</Text>
+                <Text style={styles.smsBadgeText}>Bank SMS</Text>
               </View>
               <Text style={styles.title}>
                 Review Inbox ({pendingTransactions.length})
               </Text>
             </View>
 
-            <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
+            <Pressable onPress={drag.dismiss} style={styles.closeBtn} hitSlop={10}>
               <Text style={styles.closeText}>✕</Text>
             </Pressable>
           </View>
@@ -271,7 +281,7 @@ export function SmsReviewModal({
                       <View style={styles.unmatchedRow}>
                         <Text style={styles.unmatchedIcon}>⚠️</Text>
                         <Text style={styles.unmatchedTitle}>
-                          UNMATCHED BANK: {unmatched.detectedBankCode} ••{unmatched.detectedLastFour}
+                          Unmatched account {unmatched.detectedBankCode} ••{unmatched.detectedLastFour}
                         </Text>
                       </View>
                       <Text style={styles.unmatchedSubtitle}>
@@ -305,7 +315,7 @@ export function SmsReviewModal({
                   {/* Interactive Account Selector Chips */}
                   {isAccountPickerOpen ? (
                     <View style={styles.accountSelectorSection}>
-                      <Text style={styles.sectionSmallLabel}>SELECT DESTINATION ACCOUNT:</Text>
+                      <Text style={styles.sectionSmallLabel}>Choose an account</Text>
                       <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
@@ -436,10 +446,11 @@ export function SmsReviewModal({
               );
             })}
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
 
       <SplitExistingTxnModal
+        nested
         visible={splitTarget !== null}
         transaction={splitTarget?.tx ?? null}
         accountName={
@@ -454,6 +465,7 @@ export function SmsReviewModal({
       />
 
       <LinkSplitRepaymentModal
+        nested
         visible={linkTarget !== null}
         creditTxn={linkTarget}
         accountName={linkTarget ? accountsById[linkTarget.accountId]?.name : undefined}
@@ -464,10 +476,10 @@ export function SmsReviewModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((palette) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: palette.bgModalOverlay,
     justifyContent: 'flex-end',
   },
   dismissBackdrop: {
@@ -478,11 +490,14 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   sheet: {
-    backgroundColor: '#0A0D14',
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 560,
+    backgroundColor: palette.bgSurface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
+    borderColor: palette.brandBorder,
     height: '86%',
     maxHeight: '92%',
     flexDirection: 'column',
@@ -497,7 +512,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: palette.bgSubtle,
   },
   header: {
     flexDirection: 'row',
@@ -506,7 +521,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.three,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: palette.borderHairline,
   },
   headerLeft: {
     gap: 4,
@@ -515,25 +530,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(0, 240, 255, 0.1)',
+    backgroundColor: palette.brandSoft,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 2,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
+    borderColor: palette.brandBorder,
   },
   smsBadgeIcon: {
     fontSize: 10,
   },
   smsBadgeText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   title: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 20,
     fontWeight: '800',
     letterSpacing: 0.3,
@@ -542,12 +557,12 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: palette.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeText: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -563,9 +578,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(0, 240, 255, 0.04)',
+    backgroundColor: palette.brandSoft,
     borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.15)',
+    borderColor: palette.brandBorder,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -577,11 +592,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   simulateDot: {
-    color: '#00E676',
+    color: palette.incomePositive,
     fontSize: 10,
   },
   simulateLabel: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -591,28 +606,28 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   permBtn: {
-    backgroundColor: 'rgba(0, 230, 118, 0.12)',
+    backgroundColor: palette.brandSoft,
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#00E676',
+    borderColor: palette.brandPrimary,
   },
   permBtnText: {
-    color: '#00E676',
+    color: palette.incomePositive,
     fontSize: 10.5,
     fontWeight: '800',
   },
   simulateBtn: {
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
+    backgroundColor: palette.brandSoft,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#00F0FF',
+    borderColor: palette.brandPrimary,
   },
   simulateBtnText: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 11,
     fontWeight: '800',
   },
@@ -620,31 +635,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    backgroundColor: palette.bgSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: palette.borderHairline,
     borderRadius: 14,
     padding: 10,
   },
   simChip: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: palette.borderHairline,
   },
   simChipText: {
-    color: '#DCE4F0',
+    color: palette.textPrimary,
     fontSize: 11.5,
     fontWeight: '600',
   },
   simChipWarning: {
-    backgroundColor: 'rgba(255, 184, 0, 0.08)',
-    borderColor: '#FFB800',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   simChipWarningText: {
-    color: '#FFB800',
+    color: palette.brandPrimary,
     fontWeight: '700',
   },
   emptyContainer: {
@@ -657,29 +672,29 @@ const styles = StyleSheet.create({
     fontSize: 36,
   },
   emptyTitle: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 18,
     fontWeight: '800',
   },
   emptySub: {
-    color: '#5A667D',
+    color: palette.textMuted,
     fontSize: 13,
     textAlign: 'center',
     maxWidth: 280,
     lineHeight: 18,
   },
   txCard: {
-    backgroundColor: '#0F1420',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     padding: 14,
     gap: 12,
   },
   unmatchedAlertBanner: {
-    backgroundColor: 'rgba(255, 59, 48, 0.12)',
+    backgroundColor: palette.alertSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255, 59, 48, 0.4)',
+    borderColor: palette.brandBorder,
     borderRadius: 12,
     padding: 10,
     gap: 4,
@@ -693,13 +708,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   unmatchedTitle: {
-    color: '#FF6B61',
+    color: palette.alertCrimson,
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.4,
   },
   unmatchedSubtitle: {
-    color: '#FFB4AB',
+    color: palette.alertCrimson,
     fontSize: 11,
     lineHeight: 15,
   },
@@ -712,20 +727,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: palette.bgSubtle,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: palette.borderHairline,
   },
   accountBadgeText: {
-    color: '#DCE4F0',
+    color: palette.textPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
   dropdownCaret: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 11,
     fontWeight: '800',
   },
@@ -734,21 +749,21 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   amountDebit: {
-    color: '#FFFFFF',
+    color: palette.textPrimary,
   },
   amountCredit: {
-    color: '#00E676',
+    color: palette.incomePositive,
   },
   accountSelectorSection: {
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: palette.bgModalOverlay,
     borderRadius: 12,
     padding: 10,
     gap: 6,
     borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.2)',
+    borderColor: palette.brandBorder,
   },
   sectionSmallLabel: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.6,
@@ -761,31 +776,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: palette.borderHairline,
   },
   accountOptionChipActive: {
-    backgroundColor: 'rgba(0, 240, 255, 0.15)',
-    borderColor: '#00F0FF',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   accountOptionIcon: {
     fontSize: 12,
   },
   accountOptionText: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 11.5,
     fontWeight: '600',
   },
   accountOptionTextActive: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontWeight: '800',
   },
   checkIcon: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 11,
     fontWeight: '900',
   },
@@ -795,19 +810,19 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   fieldLabel: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 11,
     fontWeight: '700',
   },
   merchantInput: {
     flex: 1,
-    backgroundColor: '#07090E',
+    backgroundColor: palette.bgCanvas,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: palette.borderHairline,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    color: '#FFFFFF',
+    color: palette.textPrimary,
     fontSize: 13.5,
     fontWeight: '700',
   },
@@ -820,7 +835,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   activeCategoryPill: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontSize: 11,
     fontWeight: '800',
   },
@@ -832,46 +847,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: palette.bgSubtle,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: palette.borderHairline,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   catChipActive: {
-    backgroundColor: 'rgba(0, 240, 255, 0.15)',
-    borderColor: '#00F0FF',
+    backgroundColor: palette.brandSoft,
+    borderColor: palette.brandPrimary,
   },
   catEmoji: {
     fontSize: 13,
   },
   catName: {
-    color: '#8A96AD',
+    color: palette.textSecondary,
     fontSize: 11.5,
     fontWeight: '600',
   },
   catNameActive: {
-    color: '#00F0FF',
+    color: palette.brandPrimary,
     fontWeight: '800',
   },
   smsSnippetBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    backgroundColor: palette.bgModalOverlay,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 6,
     gap: 8,
   },
   smsSnippetText: {
-    color: '#5A667D',
+    color: palette.textMuted,
     fontSize: 11,
     flex: 1,
   },
   dateText: {
-    color: '#5A667D',
+    color: palette.textMuted,
     fontSize: 10,
   },
   actionsRow: {
@@ -881,47 +896,47 @@ const styles = StyleSheet.create({
   },
   dismissBtn: {
     flex: 1,
-    backgroundColor: 'rgba(255, 107, 97, 0.08)',
+    backgroundColor: palette.alertSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255, 107, 97, 0.3)',
+    borderColor: palette.brandBorder,
     borderRadius: 12,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dismissBtnText: {
-    color: '#FF6B61',
+    color: palette.alertCrimson,
     fontSize: 12.5,
     fontWeight: '800',
   },
   splitBtn: {
     flex: 1.2,
-    backgroundColor: 'rgba(15, 118, 110, 0.22)',
+    backgroundColor: palette.brandSoft,
     borderRadius: 12,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(20, 184, 166, 0.45)',
+    borderColor: palette.brandBorder,
   },
   splitBtnText: {
-    color: '#2DD4BF',
+    color: palette.brandPrimary,
     fontSize: 12.5,
     fontWeight: '800',
   },
   approveBtn: {
     flex: 2,
-    backgroundColor: '#00F0FF',
+    backgroundColor: palette.brandPrimary,
     borderRadius: 12,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#00F0FF',
-    shadowOpacity: 0.3,
+    shadowColor: palette.shadowColor,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
   },
   approveBtnText: {
-    color: '#07090E',
+    color: palette.textInverse,
     fontSize: 13,
     fontWeight: '900',
     letterSpacing: 0.4,
@@ -930,4 +945,4 @@ const styles = StyleSheet.create({
     opacity: 0.8,
     transform: [{ scale: 0.98 }],
   },
-});
+}));

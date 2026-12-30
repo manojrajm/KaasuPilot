@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from '@/components/ui/Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Category3DIcon } from '@/components/ui/Category3DIcon';
 import { DEFAULT_CATEGORIES } from '@/data/seed/defaultCategories';
@@ -11,7 +12,7 @@ import { useCategories } from '@/hooks/useCategories';
 interface TransactionCardProps {
   transaction: Transaction;
   accountName?: string;
-  onPress?: () => void;
+  onPress?: (originY: number) => void;
   onDelete?: () => void;
   isLastInGroup?: boolean;
 }
@@ -42,7 +43,7 @@ export function TransactionCard({
   return (
     <>
       <Pressable
-        onPress={onPress}
+        onPress={(event) => onPress?.(event.nativeEvent.pageY)}
         style={({ pressed }) => [
           styles.rowContainer,
           pressed && { backgroundColor: palette.bgSubtle },
@@ -84,7 +85,7 @@ export function TransactionCard({
         <View style={styles.rightAmountContainer}>
           <Text style={[styles.amountText, { color: amountColor }]}>
             {amountPrefix}
-            {formatPaise(transaction.amountPaise)}
+            {formatPaise(transaction.amountPaise, { showPaise: true })}
           </Text>
 
           {transaction.taxTag ? (
@@ -114,7 +115,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 13,
+    paddingVertical: 14,
+    minHeight: 68,
     paddingHorizontal: 14,
   },
   leftRow: {
@@ -129,23 +131,24 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   merchantText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '600',
     letterSpacing: -0.2,
   },
   subInfoText: {
-    fontSize: 12.5,
+    fontSize: 13,
   },
   noteText: {
     fontSize: 12,
     marginTop: 1,
   },
   rightAmountContainer: {
+    maxWidth: '48%',
     alignItems: 'flex-end',
     gap: 4,
   },
   amountText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },

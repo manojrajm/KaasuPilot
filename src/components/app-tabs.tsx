@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'react-native-reanimated';
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
@@ -5,6 +6,7 @@ import { FloatingNavBar } from '@/components/nav/FloatingNavBar';
 import { useAppTheme } from '@/hooks/useAppTheme';
 
 export default function AppTabs() {
+  const reduced = useReducedMotion();
   const { palette } = useAppTheme();
 
   return (
@@ -12,27 +14,16 @@ export default function AppTabs() {
       <Stack
         screenOptions={{
           headerShown: false,
-          animation: 'slide_from_right',
-          animationDuration: 240,
+          animation: reduced ? 'none' : 'slide_from_right',
+          animationDuration: 300,
           contentStyle: { backgroundColor: palette.bgCanvas },
         }}>
-        <Stack.Screen name="index" options={{ animation: 'fade' }} />
-        <Stack.Screen
-          name="transactions"
-          options={{ animation: 'slide_from_right' }}
-        />
-        <Stack.Screen
-          name="loans"
-          options={{ animation: 'slide_from_right' }}
-        />
-        <Stack.Screen
-          name="profile"
-          options={{ animation: 'slide_from_right' }}
-        />
-        <Stack.Screen
-          name="explore"
-          options={{ animation: 'slide_from_right' }}
-        />
+        <Stack.Screen name="index" options={{ animation: 'none' }} />
+        <Stack.Screen name="transactions" options={{ animation: 'none' }} />
+        <Stack.Screen name="loans" options={{ animation: 'none' }} />
+        <Stack.Screen name="profile" options={{ animation: 'none' }} />
+        <Stack.Screen name="explore" />
+        <Stack.Screen name="cards/[id]" options={{ animation: reduced ? "none" : "fade" }} />
       </Stack>
       <FloatingNavBar />
     </View>
