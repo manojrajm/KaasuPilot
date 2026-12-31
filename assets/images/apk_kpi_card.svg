@@ -17,7 +17,7 @@
   <!-- Header strip -->
   <circle cx="26" cy="24" r="4.5" fill="#3DDC84"/>
   <text x="38" y="28" fill="#E2E8F0" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="0.8">KASUPILOT LIVE APK TELEMETRY</text>
-  <text x="836" y="28" text-anchor="end" fill="#64748B" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600">Synced via GitHub Releases API • 30 Dec 2026</text>
+  <text x="836" y="28" text-anchor="end" fill="#64748B" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600">Synced via GitHub Releases API • 31 Dec 2026</text>
 
   <!-- KPI Card 1: Total APK Downloads -->
   <rect x="20" y="44" width="196" height="86" rx="12" fill="#0F1F42" stroke="#00F0FF" stroke-opacity="0.35"/>
@@ -30,18 +30,18 @@
   <rect x="228" y="44" width="196" height="86" rx="12" fill="#0F1F42" stroke="#3DDC84" stroke-opacity="0.35"/>
   <path d="M248 60V71M248 71L243.5 66.5M248 71L252.5 66.5M242 75H254" stroke="#3DDC84" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="262" y="69" fill="#94A3B8" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.7">LATEST RELEASE</text>
-  <text x="242" y="106" fill="#FFFFFF" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="28" font-weight="800">11</text>
+  <text x="242" y="106" fill="#FFFFFF" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="28" font-weight="800">0</text>
   <text x="242" y="121" fill="#3DDC84" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Current build installs</text>
 
   <!-- KPI Card 3: Active Version -->
   <rect x="436" y="44" width="196" height="86" rx="12" fill="#0F1F42" stroke="#A855F7" stroke-opacity="0.35"/>
   <text x="452" y="69" fill="#94A3B8" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.7">ACTIVE VERSION</text>
-  <text x="452" y="106" fill="#FFFFFF" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="800">v2.5.1</text>
+  <text x="452" y="106" fill="#FFFFFF" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="800">v2.6.0</text>
   <text x="452" y="121" fill="#C084FC" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Signed Android APK</text>
 
   <!-- KPI Card 4: Published Releases -->
   <rect x="644" y="44" width="196" height="86" rx="12" fill="#0F1F42" stroke="#F59E0B" stroke-opacity="0.35"/>
   <text x="660" y="69" fill="#94A3B8" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.7">APK RELEASES</text>
-  <text x="660" y="106" fill="#FFFFFF" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="28" font-weight="800">4</text>
+  <text x="660" y="106" fill="#FFFFFF" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="28" font-weight="800">5</text>
   <text x="660" y="121" fill="#FBBF24" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">On-device • Zero trackers</text>
 </svg>
