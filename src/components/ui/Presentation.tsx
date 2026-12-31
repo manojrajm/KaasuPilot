@@ -12,7 +12,7 @@ type Point = { x: number; y: number };
 type Stage = {
   depth: SharedValue<number>;
   visit: (index: number) => number;
-  remember: (event: GestureResponderEvent) => void;
+  remember: (event: { nativeEvent: Pick<GestureResponderEvent['nativeEvent'], 'pageX' | 'pageY'> }) => void;
   takeOrigin: () => Point | null;
 };
 const StageContext = createContext<Stage | null>(null);
@@ -71,7 +71,7 @@ export function TabPage({ index, style, ...props }: ViewProps & { index: number 
     const direction = stage.visit(index);
     if (reduced || !direction) return;
     offset.set(28 * direction);
-    offset.set(withTiming(0, { duration: 230, easing: move }));
+    offset.set(withTiming(0, { duration: 320, easing: move }));
   }, [index, offset, reduced, stage]));
   const transition = useAnimatedStyle(() => ({
     transform: [{ translateX: offset.value }],

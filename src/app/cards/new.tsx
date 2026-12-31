@@ -1,3 +1,5 @@
+import Animated from 'react-native-reanimated';
+import { useAmbientCanvas } from '@/components/ui/AmbientCanvas';
 import { themedStyles } from '@/hooks/useAppTheme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -8,7 +10,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -43,6 +44,7 @@ const NETWORK_OPTIONS: ChipOption<CardNetwork>[] = [
 ];
 
 export default function NewCardScreen() {
+  const ambient = useAmbientCanvas('cards');
   const styles = useStyles();
   useSecureScreen('card-form');
   const router = useRouter();
@@ -274,11 +276,12 @@ export default function NewCardScreen() {
   const isLuhnValid = isNumberComplete && isValidLuhn(numberDigits);
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} onTouchStart={ambient.onTouchStart}>
+      {ambient.background}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
+        <Animated.ScrollView onScroll={ambient.onScroll} scrollEventThrottle={16}
           contentContainerStyle={[
             styles.scrollContent,
             {
@@ -481,7 +484,7 @@ export default function NewCardScreen() {
               style={{ marginTop: Spacing.two }}
             />
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
       </KeyboardAvoidingView>
     </View>
   );

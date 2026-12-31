@@ -1,3 +1,5 @@
+import Animated from 'react-native-reanimated';
+import { useAmbientCanvas } from '@/components/ui/AmbientCanvas';
 import { TabPage, useStage } from '@/components/ui/Presentation';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text } from '@/components/ui/Typography';
@@ -30,6 +32,7 @@ import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { Transaction } from '@/domain/types';
 
 export default function TransactionsScreen() {
+  const ambient = useAmbientCanvas('activity');
   const safeAreaInsets = useSafeAreaInsets();
   const { palette } = useAppTheme();
   const { byId: accountsById } = useAccounts();
@@ -152,7 +155,8 @@ export default function TransactionsScreen() {
   };
 
   return (
-    <TabPage index={1} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
+    <TabPage index={1} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]} onTouchStart={ambient.onTouchStart}>
+      {ambient.background}
       <AddTransactionModal
         visible={showAddModal}
         onClose={() => setShowAddModal(false)}
@@ -177,7 +181,7 @@ export default function TransactionsScreen() {
         }}
       />
 
-      <ScrollView
+      <Animated.ScrollView onScroll={ambient.onScroll} scrollEventThrottle={16}
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
@@ -486,7 +490,7 @@ export default function TransactionsScreen() {
             </>
           )}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </TabPage>
   );
 }

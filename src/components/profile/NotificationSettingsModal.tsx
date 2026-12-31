@@ -1,3 +1,4 @@
+import { AmbientArt } from '@/components/ui/AmbientCanvas';
 import { useSheetDrag } from '@/components/ui/Motion';
 import Animated from 'react-native-reanimated';
 import { themedStyles } from '@/hooks/useAppTheme';
@@ -78,6 +79,7 @@ export function NotificationSettingsModal({
       <View style={styles.overlay}>
         <Pressable style={styles.dismissBackdrop} onPress={drag.dismiss} />
         <Animated.View style={[styles.sheet, drag.dragStyle]}>
+          <AmbientArt scene="settings" />
           {/* Top Drag Handle */}
           <View {...drag.panHandlers} style={styles.dragHandleContainer}>
             <View style={styles.dragHandleBar} />

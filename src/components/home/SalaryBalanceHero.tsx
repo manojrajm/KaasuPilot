@@ -1,3 +1,4 @@
+import { useDashboardFill, useStatementBalance, useStatementEntrance } from '@/components/home/StatementGate';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
@@ -5,7 +6,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { Text } from '@/components/ui/Typography';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Calendar, ChevronRight, PiggyBank, Sparkles } from 'lucide-react-native';
+import { Calendar, ChevronRight, PiggyBank } from 'lucide-react-native';
 
 import { BankCard } from '@/components/cards/BankCard';
 import { cardPropsFromAccount } from '@/components/cards/cardProps';
@@ -21,6 +22,7 @@ interface SalaryBalanceHeroProps {
   userName?: string;
   availablePaise: Paise;
   salaryPaise: Paise;
+  totalIncomePaise: Paise;
   extraIncomePaise: Paise;
   spentPaise: Paise;
   carriedInPaise: Paise;
@@ -37,6 +39,7 @@ export function SalaryBalanceHero({
   userName,
   availablePaise,
   salaryPaise,
+  totalIncomePaise,
   extraIncomePaise,
   spentPaise,
   carriedInPaise,
@@ -52,6 +55,8 @@ export function SalaryBalanceHero({
   const router = useRouter();
   const { palette, experience } = useAppTheme();
 
+  const entrance = useStatementEntrance(0.09, experience.threeVaultEnabled);
+  const summaryEntrance = useStatementEntrance(0.175);
   const reduced = useReducedMotion();
   const dimensional = experience.threeVaultEnabled && !reduced;
   const depth = useAnimatedStyle(() => {
@@ -70,8 +75,9 @@ export function SalaryBalanceHero({
     transform: [{ translateY: reduced ? 0 : Math.min(12, Math.max(0, scrollDistance.value / 4)) }],
   }));
 
-  const formattedAvailable = formatPaise(availablePaise);
+  const formattedAvailable = formatPaise(useStatementBalance(availablePaise), { showPaise: true });
   const clampedProgress = Math.min(100, Math.max(0, usedPercent));
+  const progress = useDashboardFill(clampedProgress, 0.175);
   const isHighSpend = usedPercent > 80;
   const displayName = userName?.trim() || salaryCard?.holderName || 'Personal';
 
@@ -82,150 +88,112 @@ export function SalaryBalanceHero({
     : palette.brandPrimary;
 
   return (
-    <View onLayout={(event) => onPosition(event.nativeEvent.layout.y)} style={[styles.container, { width }]}>
+    <Animated.View onLayout={(event) => onPosition(event.nativeEvent.layout.y)} style={[styles.container, { width }]}>
       {/* 1. Primary Balance Card */}
-      <Animated.View style={depth}>
-        {salaryCard ? (
-          <BankCard
-            {...cardPropsFromAccount(salaryCard)}
-            holderName={displayName.toUpperCase()}
-            centerLabel="Cycle balance"
-            centerValue={formattedAvailable}
-            centerValueColor={isOverspent ? '#F87171' : undefined}
-            width={width}
-            onPress={() => router.push({ pathname: '/cards/[id]', params: { id: salaryCard.id } })}
-          />
-        ) : (
-          <LinearGradient
-            colors={['#263F79', '#172D5C', '#101B38']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.balanceCard, { width }]}>
-            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, wing]}>
-              <Svg width="100%" height="100%" viewBox="0 0 350 186" preserveAspectRatio="none">
-                <Path d="M-24 165 Q245 142 373 -18 L249 205 Z" fill="#648FFF" opacity={0.10} />
-                <Path d="M-24 165 Q245 142 373 -18 L249 205" stroke="#9DBFFF" strokeWidth={1} opacity={0.42} fill="none" />
-                <Path d="M42 207 Q239 167 373 -18 L292 205" stroke="#D1E3FF" strokeWidth={1} opacity={0.26} fill="none" />
-              </Svg>
-            </Animated.View>
-            <View style={styles.cardHeader}>
-              <Text style={[styles.balanceCaption, { color: '#D7E4FF' }]}>Cycle balance</Text>
-              <Pressable accessibilityRole="button" onPress={() => router.push('/cards/new')}
-                hitSlop={10} style={({ pressed }) => [styles.linkCardBtn, pressed && styles.pressed]}>
-                <Text style={[styles.linkCardText, { color: '#FFFFFF' }]}>Link card</Text>
-                <ChevronRight color="#FFFFFF" size={14} />
-              </Pressable>
-            </View>
-            <Text numberOfLines={1} adjustsFontSizeToFit
-              style={[styles.heroAmount, { color: isOverspent ? '#FFB7AF' : '#FFFFFF' }]}>
-              {formattedAvailable}
-            </Text>
-            <Text style={[styles.cardSubtitle, { color: '#D7E4FF' }]}>
-              {salaryPaise > 0 ? displayName : 'Set your salary in Profile to track this cycle'}
-            </Text>
-          </LinearGradient>
-        )}
+      <Animated.View style={entrance}>
+        <Animated.View style={depth}>
+          {salaryCard ? (
+            <BankCard
+              {...cardPropsFromAccount(salaryCard)}
+              holderName={displayName.toUpperCase()}
+              centerLabel="Cycle balance"
+              centerValue={formattedAvailable}
+              centerValueColor={isOverspent ? '#F87171' : undefined}
+              width={width}
+              onPress={() => router.push({ pathname: '/cards/[id]', params: { id: salaryCard.id } })}
+            />
+          ) : (
+            <LinearGradient
+              colors={['#263F79', '#172D5C', '#101B38']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.balanceCard, { width }]}>
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, wing]}>
+                <Svg width="100%" height="100%" viewBox="0 0 350 186" preserveAspectRatio="none">
+                  <Path d="M-24 165 Q245 142 373 -18 L249 205 Z" fill="#648FFF" opacity={0.10} />
+                  <Path d="M-24 165 Q245 142 373 -18 L249 205" stroke="#9DBFFF" strokeWidth={1} opacity={0.42} fill="none" />
+                  <Path d="M42 207 Q239 167 373 -18 L292 205" stroke="#D1E3FF" strokeWidth={1} opacity={0.26} fill="none" />
+                </Svg>
+              </Animated.View>
+              <View style={styles.cardHeader}>
+                <Text style={[styles.balanceCaption, { color: '#D7E4FF' }]}>Cycle balance</Text>
+                <Pressable accessibilityRole="button" onPress={() => router.push('/cards/new')}
+                  hitSlop={10} style={({ pressed }) => [styles.linkCardBtn, pressed && styles.pressed]}>
+                  <Text style={[styles.linkCardText, { color: '#FFFFFF' }]}>Link card</Text>
+                  <ChevronRight color="#FFFFFF" size={14} />
+                </Pressable>
+              </View>
+              <Text numberOfLines={1} adjustsFontSizeToFit
+                style={[styles.heroAmount, { color: isOverspent ? '#FFB7AF' : '#FFFFFF' }]}>
+                {formattedAvailable}
+              </Text>
+              <Text style={[styles.cardSubtitle, { color: '#D7E4FF' }]}>
+                {salaryPaise > 0 ? displayName : 'Set your salary in Profile to track this cycle'}
+              </Text>
+            </LinearGradient>
+          )}
+        </Animated.View>
       </Animated.View>
 
-      {/* 2. Setup Salary Prompt (if not configured) */}
-      {salaryPaise <= 0 ? (
-        <Pressable
-          onPress={() => router.push('/profile')}
-          style={({ pressed }) => [
-            styles.setupBanner,
-            {
-              backgroundColor: palette.bgSurface,
-              borderColor: palette.brandBorder,
-            },
-            pressed && styles.pressed,
-          ]}>
-          <View style={[styles.setupIconWrap, { backgroundColor: palette.brandSoft }]}>
-            <Sparkles color={palette.brandPrimary} size={18} strokeWidth={2} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[styles.setupTitle, { color: palette.textPrimary }]}>
-              Set your monthly salary
-            </Text>
-            <Text style={[styles.setupSub, { color: palette.textSecondary }]}>
-              Choose your salary day and monthly income
-            </Text>
-          </View>
-          <ChevronRight color={palette.textSecondary} size={18} strokeWidth={2} />
-        </Pressable>
-      ) : null}
-
-      {/* 3. Cycle Budget Summary Card */}
-      <View
+      <Animated.View
         style={[
+          summaryEntrance,
           styles.summaryCard,
           {
             backgroundColor: palette.bgSurface,
             borderColor: palette.borderHairline,
-            shadowColor: palette.shadowColor,
           },
         ]}>
         {/* Progress Header */}
         <View style={styles.progressHeader}>
-          <Text style={[styles.progressLabel, { color: palette.textSecondary }]}>
+          <Text style={[styles.progressLabel, { color: palette.textPrimary }]}>
             Salary cycle
           </Text>
-          <Text style={[styles.progressPercent, { color: progressColor }]}>
-            {isOverspent ? 'Over budget' : `${Math.round(usedPercent)}% used`}
+          {salaryPaise > 0 ? (
+            <Text style={[styles.progressPercent, { color: progressColor }]}>
+              {isOverspent ? 'Over budget' : Math.round(usedPercent) + '% used'}
+            </Text>
+          ) : (
+            <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.push('/profile')}>
+              <Text style={[styles.progressPercent, { color: palette.brandPrimary }]}>Set salary</Text>
+            </Pressable>
+          )}
+        </View>
+
+        <View style={styles.metricsStrip}>
+          <View style={styles.metricCell}>
+            <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Income</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.metricValue, { color: palette.incomePositive }]}>
+              {formatPaise(totalIncomePaise, { showPaise: true })}
+            </Text>
+          </View>
+          <View style={styles.metricCell}>
+            <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Expenses</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.metricValue, { color: palette.textPrimary }]}>
+              {formatPaise(spentPaise, { showPaise: true })}
+            </Text>
+          </View>
+        </View>
+        {((extraIncomePaise > 0 && salaryPaise > 0) || carriedInPaise > 0) && (
+          <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
+            {[
+              extraIncomePaise > 0 && salaryPaise > 0 && 'Extra income ' + formatPaise(extraIncomePaise, { showPaise: true }),
+              carriedInPaise > 0 && 'Carried ' + formatPaise(carriedInPaise, { showPaise: true }),
+            ].filter(Boolean).join('  /  ')}
           </Text>
-        </View>
-
+        )}
         <View style={[styles.track, { backgroundColor: palette.bgSubtle }]}>
-          <View
-            style={[
-              styles.fill,
-              { width: `${clampedProgress}%`, backgroundColor: progressColor },
-            ]}
-          />
-        </View>
-
-        {/* Clean Metrics Strip */}
-        <View style={[styles.metricsStrip, { borderTopColor: palette.borderHairline }]}>
-          <View style={styles.metricCell}>
-            <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Salary</Text>
-            <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
-              {formatPaise(salaryPaise)}
-            </Text>
-          </View>
-
-          {extraIncomePaise > 0 ? (
-            <View style={styles.metricCell}>
-              <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Extra</Text>
-              <Text style={[styles.metricValue, { color: palette.incomePositive }]}>
-                +{formatPaise(extraIncomePaise)}
-              </Text>
-            </View>
-          ) : null}
-
-          {carriedInPaise > 0 ? (
-            <View style={styles.metricCell}>
-              <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Carried</Text>
-              <Text style={[styles.metricValue, { color: palette.brandPrimary }]}>
-                +{formatPaise(carriedInPaise)}
-              </Text>
-            </View>
-          ) : null}
-
-          <View style={styles.metricCell}>
-            <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Spent</Text>
-            <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
-              {formatPaise(spentPaise)}
-            </Text>
-          </View>
+          <Animated.View style={[styles.fill, { backgroundColor: progressColor }, progress]} />
         </View>
 
         {/* Next Salary & Savings Footer */}
-        <View style={[styles.metaFooter, { borderTopColor: palette.borderHairline }]}>
+        <View style={styles.metaFooter}>
           <View style={styles.metaItem}>
             <Calendar color={palette.textSecondary} size={14} strokeWidth={1.9} />
             <Text style={[styles.metaText, { color: palette.textSecondary }]}>
-              Next salary in{' '}
+              {salaryPaise > 0 ? 'Next salary in ' : 'Cycle ends in '}
               <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>
-                {daysToNextSalary} days
+                {daysToNextSalary} {daysToNextSalary === 1 ? 'day' : 'days'}
               </Text>
               {nextSalaryDateStr ? ` (${nextSalaryDateStr})` : ''}
             </Text>
@@ -235,13 +203,13 @@ export function SalaryBalanceHero({
             <View style={[styles.savingsPill, { backgroundColor: palette.incomeSoft }]}>
               <PiggyBank color={palette.incomePositive} size={13} strokeWidth={2} />
               <Text style={[styles.savingsText, { color: palette.incomePositive }]}>
-                Saved: {formatPaise(savingsPaise)}
+                Saved: {formatPaise(savingsPaise, { showPaise: true })}
               </Text>
             </View>
           ) : null}
         </View>
-      </View>
-    </View>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
@@ -292,45 +260,24 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '400',
   },
-  setupBanner: {
-    width: '100%',
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  setupIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  setupTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  setupSub: {
-    fontSize: 12.5,
-    lineHeight: 17,
-  },
   summaryCard: {
     width: '100%',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderRadius: 18,
+    borderRadius: 22,
+    borderWidth: 1,
     gap: 10,
   },
   progressHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   progressLabel: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 15,
+    fontWeight: '600',
   },
   progressPercent: {
     fontSize: 13,
@@ -348,14 +295,11 @@ const styles = StyleSheet.create({
   },
   metricsStrip: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 28,
   },
   metricCell: {
     flex: 1,
-    minWidth: 100,
+    minWidth: 0,
     gap: 2,
   },
   metricLabel: {
@@ -363,13 +307,11 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   metricValue: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   metaFooter: {
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
@@ -377,11 +319,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   metaItem: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   metaText: {
+    flexShrink: 1,
     fontSize: 12.5,
   },
   savingsPill: {

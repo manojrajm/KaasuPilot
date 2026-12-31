@@ -43,7 +43,7 @@ export interface AppPalette {
 
 export const LightPalette: AppPalette = {
   mode: 'light',
-  bgCanvas: '#F7F6F2',
+  bgCanvas: '#F5F8FD',
   bgSurface: '#FFFFFF',
   bgElevated: '#FFFFFF',
   bgSubtle: '#EDEFF4',
@@ -76,7 +76,7 @@ export const LightPalette: AppPalette = {
 
 export const DarkPalette: AppPalette = {
   mode: 'dark',
-  bgCanvas: '#0C111D',
+  bgCanvas: '#080D19',
   bgSurface: '#161E2E',
   bgElevated: '#1B2538',
   bgSubtle: '#222D42',

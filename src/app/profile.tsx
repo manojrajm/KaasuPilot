@@ -1,3 +1,4 @@
+import { useAmbientCanvas } from '@/components/ui/AmbientCanvas';
 import { TabPage } from '@/components/ui/Presentation';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
@@ -6,7 +7,6 @@ import { Text } from '@/components/ui/Typography';
 import {
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
   View,
@@ -48,6 +48,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { profilePhotoService } from '@/services/profilePhoto';
 
 export default function ProfileScreen() {
+  const ambient = useAmbientCanvas('profile');
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
   const { palette } = useAppTheme();
@@ -132,8 +133,9 @@ export default function ProfileScreen() {
   const activeThemePref: ThemePreference = experience.themeMode ?? 'system';
 
   return (
-    <TabPage index={3} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
-      <ScrollView
+    <TabPage index={3} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]} onTouchStart={ambient.onTouchStart}>
+      {ambient.background}
+      <Animated.ScrollView onScroll={ambient.onScroll} scrollEventThrottle={16}
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
@@ -448,7 +450,7 @@ export default function ProfileScreen() {
             </Text>
           </View>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <EditProfileModal
         visible={showEditModal}

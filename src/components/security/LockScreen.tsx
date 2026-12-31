@@ -2,13 +2,14 @@ import { Text } from '@/components/ui/Typography';
 import { themedStyles, useAppTheme } from '@/hooks/useAppTheme';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { AmbientArt } from '@/components/ui/AmbientCanvas';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   SharedValue,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSequence,
   withSpring,
@@ -46,7 +47,8 @@ export function LockScreen({
   onCancel,
 }: LockScreenProps) {
   const styles = useStyles();
-  const { palette } = useAppTheme();
+  const { experience } = useAppTheme();
+  const tiltLogo = !useReducedMotion() && experience.threeVaultEnabled;
   const insets = useSafeAreaInsets();
   const hasBiometric = biometricKind !== 'none' && mode !== 'setup';
 
@@ -208,6 +210,14 @@ export function LockScreen({
     transform: [{ scale: containerScale.value }],
   }));
 
+  const logoStyle = useAnimatedStyle(() => ({
+    transform: tiltLogo ? [
+      { perspective: 650 },
+      { rotateX: (1 - containerOpacity.value) * 24 + 'deg' },
+      { translateY: (1 - containerOpacity.value) * 12 },
+    ] : [],
+  }));
+
   const checkStyle = useAnimatedStyle(() => ({
     opacity: check.value,
     transform: [{ scale: 0.4 + check.value * 0.6 }],
@@ -238,13 +248,7 @@ export function LockScreen({
       style={[StyleSheet.absoluteFill, styles.unifiedCanvas, containerAnimatedStyle]}
       accessibilityViewIsModal
       pointerEvents={unlocked ? 'none' : 'auto'}>
-      {/* Clean Unified Minimalist Dark Background (Zero Center Seam / Zero Lines) */}
-      <LinearGradient
-        colors={[palette.bgCanvas, palette.bgSurface, palette.bgCanvas]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+      <AmbientArt scene="lock" />
 
       <View
         style={[
@@ -256,7 +260,7 @@ export function LockScreen({
         ]}>
         {/* Header: App Brand + Title */}
         <View style={styles.header}>
-          <View style={styles.appIconContainer}>
+          <Animated.View style={[styles.appIconContainer, logoStyle]}>
             <View style={styles.appIconHalo}>
               <Image
                 source={require('@/assets/images/KPLogooo.png')}
@@ -264,7 +268,7 @@ export function LockScreen({
                 contentFit="cover"
               />
             </View>
-          </View>
+          </Animated.View>
           <Text style={styles.appNameText}>KasuPilot</Text>
           <Text style={styles.title}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

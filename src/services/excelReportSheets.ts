@@ -4,8 +4,8 @@
  * KasuPilot monthly statistics workbook from already-filtered month transactions.
  */
 
-import { Account, Transaction } from '@/domain/types';
-import { XlsxCell, XlsxSheet } from './xlsxBuilder';
+import type { Account, Transaction } from '@/domain/types';
+import type { XlsxCell, XlsxSheet } from './xlsxBuilder';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

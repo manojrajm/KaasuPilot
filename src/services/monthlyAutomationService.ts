@@ -1,81 +1,69 @@
-/**
- * monthlyAutomationService.ts
- * When a salary cycle has finished (the next salary date has arrived), automatically builds the
- * Excel statistics report for that cycle, saves it, and notifies the user.
- *
- * The salary day comes from the profile; a salary day of 1 gives plain calendar months.
- * It runs whenever the app is opened, so a cycle that ended while the app was closed is
- * reported the next time it is launched.
- */
-
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 import { settingsRepo } from '@/data/repositories/settingsRepo';
-import { cycleContaining } from '@/domain/budget/salaryCycle';
-import { excelReportService, MonthlyReportMetadata, ReportPeriod } from './excelReportService';
-import { notificationService } from './notificationService';
+import { localDate, localDateKey, scheduleReports, type Statement } from '@/domain/budget/reportSchedule';
+import { excelReportService, type MonthlyReportMetadata, periodForMonth } from './excelReportService';
 
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const pad = (n: number) => String(n).padStart(2, '0');
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-function periodLabel(start: Date, lastDay: Date): string {
-  const s = `${start.getDate()} ${MONTH_SHORT[start.getMonth()]}`;
-  const e = `${lastDay.getDate()} ${MONTH_SHORT[lastDay.getMonth()]} ${lastDay.getFullYear()}`;
-  return `${s} - ${e}`;
-}
+export type PreparedStatement = { statement: Statement; meta: MonthlyReportMetadata };
+const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export const monthlyAutomationService = {
-  /** The salary cycle that most recently finished, as a report period. */
-  async getLastCompletedPeriod(now: Date = new Date()): Promise<ReportPeriod & { cycleKey: string }> {
-    const profile = await settingsRepo.get('profile');
-    const current = cycleContaining(profile.salaryDayOfMonth, now);
-    const dayBefore = new Date(current.start.getTime() - 24 * 60 * 60 * 1000);
-    const previous = cycleContaining(profile.salaryDayOfMonth, dayBefore);
-    const lastDay = new Date(previous.end.getTime() - 24 * 60 * 60 * 1000);
-    return {
-      start: previous.start,
-      end: previous.end,
-      label: periodLabel(previous.start, lastDay),
-      fileKey: `${ymd(previous.start)}_to_${ymd(lastDay)}`,
-      cycleKey: previous.key,
-    };
+  async check(now = new Date()): Promise<Statement[]> {
+    const [profile, state] = await Promise.all([settingsRepo.get('profile'), settingsRepo.get('monthlyReport')]);
+    const previous = state.schedule;
+    if (previous?.checkedThrough === localDateKey(now) && previous.salaryDay === profile.salaryDayOfMonth) {
+      return previous.pending;
+    }
+    const schedule = scheduleReports(now, profile.salaryDayOfMonth, previous);
+    await settingsRepo.update('monthlyReport', { schedule });
+    return schedule.pending;
   },
 
-  /**
-   * Generates the report for the last finished salary cycle if it has not been generated yet.
-   * Returns null when there is nothing to do (already generated, or no data).
-   */
-  async checkAndGenerateMonthlyReport(): Promise<MonthlyReportMetadata | null> {
-    try {
-      const period = await this.getLastCompletedPeriod();
+  async prepare(statement: Statement): Promise<PreparedStatement> {
+    const start = localDate(statement.start);
+    const end = localDate(statement.end);
+    const last = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
+    const year = start.getFullYear();
+    const month = start.getMonth() + 1;
+    const fmt = (date: Date) => date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const period = statement.kind === 'monthly' ? periodForMonth(year, month) : {
+      start, end,
+      label: fmt(start) + ' – ' + fmt(last),
+      fileKey: statement.start + '_to_' + localDateKey(last),
+    };
+    const meta = await excelReportService.exportMonthlyReport(year, month, period);
+    return { statement, meta };
+  },
 
-      const state = await settingsRepo.get('monthlyReport');
-      if (state.lastAutoReportMonth === period.cycleKey) return null;
+  async complete(statement: Statement) {
+    const { schedule } = await settingsRepo.get('monthlyReport');
+    if (!schedule) throw new Error('Missing statement schedule');
+    const pending = schedule.pending.filter(p => p.start !== statement.start || p.end !== statement.end);
+    await settingsRepo.update('monthlyReport', { schedule: { ...schedule, pending } });
+    return pending;
+  },
 
-      const meta = await excelReportService.exportMonthlyReport(
-        period.start.getFullYear(),
-        period.start.getMonth() + 1,
-        period
-      );
-
-      // Copy into the user's chosen Downloads folder when they have set one up.
-      if (meta.transactionsCount > 0 && meta.fileUri) {
-        const base64 = await excelReportService.readFileBase64(meta.fileUri);
-        await excelReportService.saveToRememberedFolder(base64, meta.filename);
-      }
-
-      if (meta.transactionsCount > 0) {
-        await notificationService.sendReportReadyAlert(
-          meta.monthLabel,
-          meta.totalSpentPaise,
-          meta.fileUri || undefined
-        );
-      }
-
-      await settingsRepo.update('monthlyReport', { lastAutoReportMonth: period.cycleKey });
-      return meta;
-    } catch (err) {
-      console.warn('[MonthlyAutomationService] Failed to generate auto report:', err);
-      return null;
+  // Use the prepared bytes, including the exact salary-cycle boundaries.
+  async deliver({ meta }: PreparedStatement, open: boolean) {
+    if (!meta.fileUri) throw new Error('Missing workbook');
+    if (Platform.OS === 'android' && !open) {
+      const bytes = await excelReportService.readFileBase64(meta.fileUri);
+      if (await excelReportService.saveToRememberedFolder(bytes, meta.filename)) return 'saved';
+      const saf = FileSystem.StorageAccessFramework;
+      const permission = await saf.requestDirectoryPermissionsAsync();
+      if (!permission.granted) return 'cancelled';
+      const uri = await saf.createFileAsync(permission.directoryUri, meta.filename.replace(/\.xlsx$/i, ''), mimeType);
+      await FileSystem.writeAsStringAsync(uri, bytes, { encoding: FileSystem.EncodingType.Base64 });
+      await settingsRepo.update('monthlyReport', { downloadDirUri: permission.directoryUri }).catch(() => {});
+      return 'saved';
     }
+    if (!await Sharing.isAvailableAsync()) throw new Error('File sharing unavailable');
+    await Sharing.shareAsync(meta.fileUri, {
+      dialogTitle: open ? 'Open in a spreadsheet app' : 'Save to Files',
+      mimeType, UTI: 'org.openxmlformats.spreadsheetml.sheet',
+    });
+    // The OS chooser returns void even on cancellation.
+    return 'confirm';
   },
 };

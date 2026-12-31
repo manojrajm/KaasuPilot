@@ -1,3 +1,4 @@
+import { StatementGate } from '@/components/home/StatementGate';
 import { Presentation } from '@/components/ui/Presentation';
 import { CardTransitionProvider } from '@/components/cards/CardTransition';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
@@ -45,7 +46,9 @@ export default function TabLayout() {
           <LockProvider deferPrompt={!splashDone}>
             <CardTransitionProvider>
               <Presentation>
-                <AppTabs />
+                <StatementGate>
+                  <AppTabs />
+                </StatementGate>
               </Presentation>
             </CardTransitionProvider>
           </LockProvider>

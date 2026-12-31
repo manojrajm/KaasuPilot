@@ -1,7 +1,8 @@
 import { useReveal } from '@/components/ui/Presentation';
 import { themedStyles, useAppTheme } from '@/hooks/useAppTheme';
 import { MotionButton } from '@/components/ui/Motion';
-import Animated from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState, useEffect } from 'react';
 import { Text } from '@/components/ui/Typography';
 import {
@@ -68,7 +69,13 @@ export function AddTransactionModal({
   const amountField = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   const latestAmount = React.useRef('');
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const reduced = useReducedMotion();
+  const pulse = useSharedValue(0);
+  const amountLight = useAnimatedStyle(() => ({ opacity: 0.09 + pulse.value * 0.12 }));
   const updateAmount = (text: string) => {
+    if (text && !reduced) {
+      pulse.set(withSequence(withTiming(1, { duration: 75 }), withTiming(0, { duration: 205 })));
+    }
     latestAmount.current = text;
     setAmountInput(text);
     setAmountError(null);
@@ -108,6 +115,7 @@ export function AddTransactionModal({
 
   // Active categories based on dual Income vs Expense mode
   const isIncome = direction === 'credit';
+  const accent = isIncome ? '#34D399' : '#FB7185';
   const activeCategories = isIncome ? incomeCategories : expenseCategories;
 
   // Auto-switch category when direction changes if the current selection belongs to the other mode
@@ -279,6 +287,13 @@ export function AddTransactionModal({
           <Animated.View
             pointerEvents={saving ? 'none' : 'auto'}
             style={[styles.sheetContainer, keyboardOpen && styles.typingSheet, reveal.surface]}>
+            <Animated.View pointerEvents="none" key={direction}
+              entering={reduced ? undefined : FadeIn.duration(340)}
+              exiting={reduced ? undefined : FadeOut.duration(310)}
+              style={StyleSheet.absoluteFill}>
+              <LinearGradient colors={[accent + '29', accent + '00']}
+                start={{ x: 1, y: 0 }} end={{ x: 0.5, y: 0.45 }} style={StyleSheet.absoluteFill} />
+            </Animated.View>
             <Animated.View style={[{ flex: 1 }, reveal.content]}>
             <View style={styles.handle} />
             <View style={styles.sheetTopRow}>
@@ -354,6 +369,8 @@ export function AddTransactionModal({
                 ]}>
 
 
+                <Animated.View pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, { backgroundColor: accent }, amountLight]} />
                 <View style={styles.amountTopMetaRow}>
                   <Text style={styles.amountLabel}>Amount in INR</Text>
                 </View>

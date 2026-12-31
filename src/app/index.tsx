@@ -1,8 +1,10 @@
+import { useStatementEntrance } from '@/components/home/StatementGate';
+import { useAmbientCanvas } from '@/components/ui/AmbientCanvas';
 import { TabPage, useStage } from '@/components/ui/Presentation';
 import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, interpolate, Extrapolation } from 'react-native-reanimated';
 import { formatPaise } from '@/domain/money/format';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Text } from '@/components/ui/Typography';
 import {
   StyleSheet,
@@ -35,10 +37,12 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { AlertItem, TransactionItem, useHomeDashboard } from '@/hooks/useHomeDashboard';
 import { useSplits } from '@/hooks/useSplits';
-import { monthlyAutomationService } from '@/services/monthlyAutomationService';
 import { formatShortDate } from '@/utils/date';
 
 export default function HomeScreen() {
+  const headerEntrance = useStatementEntrance(0);
+  const activityEntrance = useStatementEntrance(0.51);
+  const ambient = useAmbientCanvas('home');
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -86,6 +90,7 @@ export default function HomeScreen() {
     cycle,
     availablePaise,
     salaryPaise,
+    totalIncomePaise,
     extraIncomePaise,
     spentPaise,
     carriedInPaise,
@@ -110,17 +115,14 @@ export default function HomeScreen() {
     dismissSms,
   } = useHomeDashboard();
 
-  useEffect(() => {
-    monthlyAutomationService.checkAndGenerateMonthlyReport().catch((err) => {
-      console.warn('[Home] Monthly report automation error:', err);
-    });
-  }, []);
 
   const reduced = useReducedMotion();
   const heroTop = useSharedValue(0);
   const distance = useSharedValue(0);
+  const { scrollY } = ambient;
   const scrollHome = useAnimatedScrollHandler((event) => {
-    distance.value = event.contentOffset.y - heroTop.value;
+    scrollY.set(event.contentOffset.y);
+    distance.set(event.contentOffset.y - heroTop.value);
   });
   const balanceHeader = useAnimatedStyle(() => ({
     opacity: reduced ? Number(distance.value >= 96)
@@ -211,7 +213,8 @@ export default function HomeScreen() {
   }, [palette.brandPrimary]);
 
   return (
-    <TabPage index={0} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
+    <TabPage index={0} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]} onTouchStart={ambient.onTouchStart}>
+      {ambient.background}
       {showVideoModal && (
         <VideoSplashOverlay onFinish={() => setShowVideoModal(false)} />
       )}
@@ -232,23 +235,59 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={true}
         bounces={true}>
         <View style={styles.contentWrapper}>
-          <HomeTopBar
+          <Animated.View style={headerEntrance}>
+            <HomeTopBar
+              userName={profile.name}
+              onPressMenu={() => router.push('/profile')}
+              onPressAnalytics={() => router.push('/explore')}
+              onPressLock={() => {
+                setHudModal({
+                  visible: true,
+                  title: 'Your data is protected',
+                  subtitle:
+                    'Biometric lock and on-device encryption keep your finances private on this phone.',
+                  icon: '🔒',
+                  badge: 'Security status',
+                  accentColor: palette.brandPrimary,
+                  buttonText: 'Done',
+                });
+              }}
+              onPressSettings={() => router.push('/profile')}
+            />
+          </Animated.View>
+
+          <SalaryBalanceHero
+            scrollDistance={distance}
+            onPosition={(y) => { heroTop.set(y); }}
+            salaryCard={salaryCard}
             userName={profile.name}
-            onPressMenu={() => router.push('/profile')}
-            onPressAnalytics={() => router.push('/explore')}
-            onPressLock={() => {
-              setHudModal({
-                visible: true,
-                title: 'Your data is protected',
-                subtitle:
-                  'Biometric lock and on-device encryption keep your finances private on this phone.',
-                icon: '🔒',
-                badge: 'Security status',
-                accentColor: palette.brandPrimary,
-                buttonText: 'Done',
-              });
-            }}
-            onPressSettings={() => router.push('/profile')}
+            availablePaise={availablePaise}
+            salaryPaise={salaryPaise}
+            totalIncomePaise={totalIncomePaise}
+            extraIncomePaise={extraIncomePaise}
+            spentPaise={spentPaise}
+            carriedInPaise={carriedInPaise}
+            usedPercent={usedPercent}
+            isOverspent={isOverspent}
+            daysToNextSalary={daysToNextSalary}
+            savingsPaise={savingsPaise}
+            nextSalaryDateStr={cycle ? formatShortDate(cycle.end) : undefined}
+            width={heroWidth}
+          />
+
+          <SpendingVelocityGauge
+            telemetry={spendingVelocity}
+            hasSalary={salaryPaise > 0}
+            onPressDetails={() => router.push(salaryPaise > 0 ? '/explore' : '/profile')}
+          />
+
+          <QuickActionDock
+            onPressAddManual={(event) => { stage.remember(event); setShowAddModal(true); }}
+            onPressVoice={handleVoiceEntry}
+            onPressScan={handleScanOcr}
+            onPressSms={() => setShowSmsModal(true)}
+            onPressReplayVideo={() => setShowVideoModal(true)}
+            smsPendingCount={smsPendingCount}
           />
 
           {pendingRollover ? (
@@ -263,33 +302,6 @@ export default function HomeScreen() {
             alerts={alerts}
             onDismiss={dismissAlert}
             onPressAlert={handleAlertPress}
-          />
-
-          <SalaryBalanceHero
-            scrollDistance={distance}
-            onPosition={(y) => { heroTop.set(y); }}
-            salaryCard={salaryCard}
-            userName={profile.name}
-            availablePaise={availablePaise}
-            salaryPaise={salaryPaise}
-            extraIncomePaise={extraIncomePaise}
-            spentPaise={spentPaise}
-            carriedInPaise={carriedInPaise}
-            usedPercent={usedPercent}
-            isOverspent={isOverspent}
-            daysToNextSalary={daysToNextSalary}
-            savingsPaise={savingsPaise}
-            nextSalaryDateStr={cycle ? formatShortDate(cycle.end) : undefined}
-            width={heroWidth}
-          />
-
-          <QuickActionDock
-            onPressAddManual={(event) => { stage.remember(event); setShowAddModal(true); }}
-            onPressVoice={handleVoiceEntry}
-            onPressScan={handleScanOcr}
-            onPressSms={() => setShowSmsModal(true)}
-            onPressReplayVideo={() => setShowVideoModal(true)}
-            smsPendingCount={smsPendingCount}
           />
 
           <LiveSmsRadarCard
@@ -308,14 +320,6 @@ export default function HomeScreen() {
             }}
           />
 
-          {spendingVelocity && salaryPaise > 0 ? (
-            <SpendingVelocityGauge
-              telemetry={spendingVelocity}
-              onPressDetails={() => router.push('/explore')}
-            />
-          ) : null}
-
-
           <FriendsReceivableCard
             totalReceivablePaise={totalReceivablePaise}
             openDebtors={openDebtors}
@@ -331,11 +335,13 @@ export default function HomeScreen() {
             />
           ) : null}
 
-          <RecentTransactionsFeed
-            transactions={transactions}
-            onPressViewAll={() => router.push('/transactions')}
-            onPressTransaction={handleTransactionPress}
-          />
+          <Animated.View style={activityEntrance}>
+            <RecentTransactionsFeed
+              transactions={transactions}
+              onPressViewAll={() => router.push('/transactions')}
+              onPressTransaction={handleTransactionPress}
+            />
+          </Animated.View>
         </View>
       </Animated.ScrollView>
       <Animated.View
@@ -460,6 +466,6 @@ const styles = StyleSheet.create({
   contentWrapper: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: 16,
+    gap: 12,
   },
 });

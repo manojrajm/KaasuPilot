@@ -13,6 +13,7 @@ import { BiometricKind, lockService } from '@/services/lock';
 import { LockMode, LockScreen } from './LockScreen';
 
 interface LockContextValue {
+  unlocked: boolean;
   /** Asks for biometrics/PIN (creating a PIN first if none exists). Resolves true on success. */
   confirmIdentity: (reason: string) => Promise<boolean>;
   /** Shows PIN creation. Resolves true once a PIN is saved. */
@@ -60,6 +61,7 @@ export function LockProvider({
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
   const [biometricKind, setBiometricKind] = useState<BiometricKind>('none');
   const [ready, setReady] = useState(false);
+  const [checkingLock, setCheckingLock] = useState(false);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const backgroundedAt = useRef<number | null>(null);
   const promptCounter = useRef(0);
@@ -150,6 +152,7 @@ export function LockProvider({
       const sec = securityRef.current;
       if (since === null || !sec.biometricLockEnabled || lockService.isAutoLockSuspended()) return;
       if (Date.now() - since < AUTO_LOCK_MS[sec.autoLockDuration]) return;
+      setCheckingLock(true);
       lockService.hasPin().then((hasPin) => {
         if (!hasPin) return;
         setPrompt((current) => {
@@ -158,10 +161,11 @@ export function LockProvider({
           promptCounter.current += 1;
           return { mode: 'unlock', cancelable: false, key: promptCounter.current };
         });
-      });
+      }).catch(() => openPrompt({ mode: 'unlock', cancelable: false }))
+        .finally(() => setCheckingLock(false));
     });
     return () => sub.remove();
-  }, []);
+  }, [openPrompt]);
 
   // Privacy shield: block screenshots and blank the recent-apps preview.
   useEffect(() => {
@@ -220,7 +224,9 @@ export function LockProvider({
     }
   }, [unlockProgress]);
 
-  const value = useMemo(() => ({ confirmIdentity, setupPin, lockNow }), [confirmIdentity, setupPin, lockNow]);
+  const unlocked = ready && !deferPrompt && !prompt && !checkingLock;
+  const value = useMemo(() => ({ confirmIdentity, setupPin, lockNow, unlocked }),
+    [confirmIdentity, setupPin, lockNow, unlocked]);
 
   return (
     <LockContext.Provider value={value}>
@@ -228,7 +234,7 @@ export function LockProvider({
         {children}
       </Animated.View>
       {/* Until settings load, cover the app so nothing flashes before the lock decides. */}
-      {!ready || (prompt && deferPrompt) ? <View style={[styles.cover, styles.opaque]} /> : null}
+      {!ready || checkingLock || (prompt && deferPrompt) ? <View style={[styles.cover, styles.opaque]} /> : null}
       {prompt && !deferPrompt ? (
         <View style={styles.cover}>
           <LockScreen

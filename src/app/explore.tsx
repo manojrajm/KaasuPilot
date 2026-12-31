@@ -1,9 +1,9 @@
+import { useAmbientCanvas } from '@/components/ui/AmbientCanvas';
 import React from 'react';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Text } from '@/components/ui/Typography';
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
@@ -19,6 +19,7 @@ import { AnnualTrajectoryMatrix } from '@/components/telemetry/AnnualTrajectoryM
 import { CashflowHeatmapCard } from '@/components/telemetry/CashflowHeatmapCard';
 
 export default function AnalyticsExploreScreen() {
+  const ambient = useAmbientCanvas('insights');
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
   const { palette } = useAppTheme();
@@ -38,8 +39,9 @@ export default function AnalyticsExploreScreen() {
 
   const isSurplusPositive = netSurplusPaise >= 0;
   return (
-    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas, paddingTop: safeAreaInsets.top }]}>
-      <ScrollView
+    <View style={[styles.screenContainer, { backgroundColor: palette.bgCanvas, paddingTop: safeAreaInsets.top }]} onTouchStart={ambient.onTouchStart}>
+      {ambient.background}
+      <Animated.ScrollView onScroll={ambient.onScroll} scrollEventThrottle={16}
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
@@ -364,7 +366,7 @@ export default function AnalyticsExploreScreen() {
             </View>
           ) : null}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

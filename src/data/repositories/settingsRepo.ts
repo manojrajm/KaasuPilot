@@ -1,4 +1,5 @@
 import { getDb } from '@/data/db/client';
+import type { ReportSchedule } from '@/domain/budget/reportSchedule';
 import {
   DEFAULT_EXPERIENCE,
   DEFAULT_PROFILE,
@@ -17,6 +18,7 @@ export interface SmsScanState {
 }
 
 export interface MonthlyReportState {
+  schedule?: ReportSchedule;
   /** Key ("YYYY-MM-DD" of the cycle start) of the last salary cycle whose report was generated. */
   lastAutoReportMonth: string | null;
   /** Android folder (SAF URI) the user picked once; later reports are saved there automatically. */

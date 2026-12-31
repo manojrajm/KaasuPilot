@@ -1,3 +1,4 @@
+import { AmbientArt } from '@/components/ui/AmbientCanvas';
 import { MotionSurface, sheetIn } from '@/components/ui/Motion';
 import { themedStyles } from '@/hooks/useAppTheme';
 import React, { useState } from 'react';
@@ -71,6 +72,7 @@ export function EditProfileModal({
         <MotionSurface entering={sheetIn}
           onPress={(e) => e.stopPropagation()}
           style={styles.sheetContainer}>
+          <AmbientArt scene="settings" />
           {/* Header */}
           <View style={styles.headerRow}>
             <View>
@@ -158,6 +160,7 @@ const useStyles = themedStyles((palette) => StyleSheet.create({
     paddingHorizontal: 20,
   },
   sheetContainer: {
+    overflow: 'hidden',
     width: '100%',
     maxWidth: 400,
     backgroundColor: palette.bgSurface,

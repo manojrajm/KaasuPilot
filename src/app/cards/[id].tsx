@@ -1,3 +1,5 @@
+import Animated from 'react-native-reanimated';
+import { useAmbientCanvas } from '@/components/ui/AmbientCanvas';
 import { themedStyles } from '@/hooks/useAppTheme';
 import { CardReveal } from '@/components/cards/CardTransition';
 import * as Clipboard from 'expo-clipboard';
@@ -8,7 +10,6 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -31,6 +32,7 @@ import { CardSecrets } from '@/services/cardVault';
 import { formatRelativeDateTime } from '@/utils/date';
 
 export default function CardDetailScreen() {
+  const ambient = useAmbientCanvas('cards');
   const styles = useStyles();
   useSecureScreen('card-detail');
   const router = useRouter();
@@ -225,8 +227,9 @@ export default function CardDetailScreen() {
   const baseProps = cardPropsFromAccount(card);
 
   return (
-    <View style={styles.screen}>
-      <ScrollView
+    <View style={styles.screen} onTouchStart={ambient.onTouchStart}>
+      {ambient.background}
+      <Animated.ScrollView onScroll={ambient.onScroll} scrollEventThrottle={16}
         contentContainerStyle={[
           styles.content,
           {
@@ -385,7 +388,7 @@ export default function CardDetailScreen() {
             onPress={handleDelete}
           />
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

@@ -1,4 +1,5 @@
 import { Account } from '@/domain/types';
+import { scheduleReports } from '@/domain/budget/reportSchedule';
 import {
   ExperienceSettings,
   SecuritySettings,
@@ -36,6 +37,13 @@ export const profileRepo = {
       before.salaryAccountId !== after.salaryAccountId;
     if (salaryChanged) {
       await salaryRepo.onSalaryConfigChanged(before, after);
+    }
+    if (before.salaryDayOfMonth !== after.salaryDayOfMonth) {
+      // Record the new schedule now, so a missed payday survives a cold start.
+      const { schedule } = await settingsRepo.get('monthlyReport');
+      await settingsRepo.update('monthlyReport', {
+        schedule: scheduleReports(new Date(), after.salaryDayOfMonth, schedule),
+      });
     }
     return after;
   },

@@ -1,9 +1,10 @@
+import Animated from 'react-native-reanimated';
+import { useAmbientCanvas } from '@/components/ui/AmbientCanvas';
 import { TabPage } from '@/components/ui/Presentation';
 import React, { useMemo, useState } from 'react';
 import { Text } from '@/components/ui/Typography';
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
@@ -26,6 +27,7 @@ import { formatPaise } from '@/domain/money/format';
 import { Loan, PrepaymentStrategy } from '@/domain/types';
 
 export default function LoansScreen() {
+  const ambient = useAmbientCanvas('loans');
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
   const { palette } = useAppTheme();
@@ -165,8 +167,9 @@ export default function LoansScreen() {
   };
 
   return (
-    <TabPage index={2} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]}>
-      <ScrollView
+    <TabPage index={2} style={[styles.screenContainer, { backgroundColor: palette.bgCanvas }]} onTouchStart={ambient.onTouchStart}>
+      {ambient.background}
+      <Animated.ScrollView onScroll={ambient.onScroll} scrollEventThrottle={16}
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
@@ -402,7 +405,7 @@ export default function LoansScreen() {
             </>
           )}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <PrepaymentSimulatorModal
         visible={selectedLoanForPrepay !== null}

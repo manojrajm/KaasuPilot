@@ -1,8 +1,10 @@
+import Animated from 'react-native-reanimated';
+import { useAmbientCanvas } from '@/components/ui/AmbientCanvas';
 import { themedStyles } from '@/hooks/useAppTheme';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Text } from '@/components/ui/Typography';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BankCard } from '@/components/cards/BankCard';
@@ -12,6 +14,7 @@ import { formatPaise } from '@/domain/money/format';
 import { useAccounts } from '@/hooks/useAccounts';
 
 export default function CardsScreen() {
+  const ambient = useAmbientCanvas('cards');
   const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -21,8 +24,9 @@ export default function CardsScreen() {
   const cards = accounts.filter((a) => a.cardKind);
 
   return (
-    <View style={styles.screen}>
-      <ScrollView
+    <View style={styles.screen} onTouchStart={ambient.onTouchStart}>
+      {ambient.background}
+      <Animated.ScrollView onScroll={ambient.onScroll} scrollEventThrottle={16}
         contentContainerStyle={[
           styles.content,
           {
@@ -65,7 +69,7 @@ export default function CardsScreen() {
         <Text style={[styles.note, { width: cardWidth }]}>
           🔒 Card numbers, expiry and CVV are encrypted in this phone’s hardware keystore and shown only after fingerprint, face or PIN.
         </Text>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

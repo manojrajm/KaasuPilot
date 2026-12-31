@@ -313,6 +313,7 @@ export function useHomeDashboard() {
     cycle: cycleSnapshot?.cycle ?? null,
     availablePaise,
     salaryPaise,
+    totalIncomePaise,
     extraIncomePaise,
     spentPaise,
     carriedInPaise,

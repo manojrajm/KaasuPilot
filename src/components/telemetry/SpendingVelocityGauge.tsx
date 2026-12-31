@@ -1,192 +1,96 @@
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
+import Animated from 'react-native-reanimated';
+import { useDashboardFill, useStatementBalance, useStatementEntrance } from '@/components/home/StatementGate';
+import { MotionButton } from '@/components/ui/Motion';
 import { Text } from '@/components/ui/Typography';
-import { Pressable, StyleSheet, View } from 'react-native';
-
-import { SpendingVelocityTelemetry } from '@/domain/budget/spendingVelocity';
+import type { SpendingVelocityTelemetry } from '@/domain/budget/spendingVelocity';
 import { formatPaise } from '@/domain/money/format';
 import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface SpendingVelocityGaugeProps {
-  telemetry: SpendingVelocityTelemetry;
-  onPressDetails?: () => void;
+  telemetry: SpendingVelocityTelemetry | null;
+  hasSalary: boolean;
+  onPressDetails: () => void;
 }
 
-export function SpendingVelocityGauge({ telemetry, onPressDetails }: SpendingVelocityGaugeProps) {
-  const { palette } = useAppTheme();
+const money = (paise: number) => formatPaise(paise, { prefix: '₹', showPaise: true });
 
-  const paceLabel =
-    telemetry.pace === 'optimal'
-      ? 'Great pace'
-      : telemetry.pace === 'normal'
-      ? 'On track'
-      : telemetry.pace === 'accelerated'
-      ? 'Spending faster'
-      : 'Tight budget';
-
-  const paceColor =
-    telemetry.pace === 'optimal' || telemetry.pace === 'normal'
-      ? palette.incomePositive
-      : telemetry.pace === 'accelerated'
-      ? palette.cautionAmber
-      : palette.alertCrimson;
-
-  const paceSoft =
-    telemetry.pace === 'optimal' || telemetry.pace === 'normal'
-      ? palette.incomeSoft
-      : telemetry.pace === 'accelerated'
-      ? palette.cautionSoft
-      : palette.alertSoft;
+export function SpendingVelocityGauge({ telemetry, hasSalary, onPressDetails }: SpendingVelocityGaugeProps) {
+  const { palette: p } = useAppTheme();
+  const average = telemetry?.dailyBurnRatePaise ?? 0;
+  const target = telemetry?.dailySafeTargetPaise ?? 0;
+  const configured = !!telemetry && hasSalary;
+  const difference = target - average;
+  const over = difference < 0;
+  const near = target > 0 && average >= target * 0.9;
+  const status = over ? 'Over target' : !target ? 'No budget' : !difference ? 'At target' : near ? 'Near target' : 'On track';
+  const warn = near || !target;
+  const color = over ? p.alertCrimson : warn ? p.cautionAmber : p.incomePositive;
+  const soft = over ? p.alertSoft : warn ? p.cautionSoft : p.incomeSoft;
+  const scale = Math.max(average, target, 1);
+  const entrance = useStatementEntrance(0.26);
+  const fill = useDashboardFill(100 * average / scale, 0.26);
+  const avgDisplay = useStatementBalance(average, 0.26);
+  const targetDisplay = useStatementBalance(target, 0.26);
+  const detail = !hasSalary ? 'Set up salary in Profile' : !telemetry ? 'Waiting for cycle data' :
+    !target && !average ? 'No available balance for this cycle' :
+    !difference ? 'Average matches your daily target' :
+    money(Math.abs(difference)) + (over ? ' above' : ' below') + ' daily target';
 
   return (
-    <Pressable
-      onPress={onPressDetails}
-      style={({ pressed }) => [
-        styles.card,
-        {
-          backgroundColor: palette.bgSurface,
-          borderColor: palette.borderHairline,
-          shadowColor: palette.shadowColor,
-        },
-        pressed && styles.pressed,
-      ]}>
-      <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
-          Daily spending pace
-        </Text>
-        <View style={[styles.pacePill, { backgroundColor: paceSoft }]}>
-          <Text style={[styles.pacePillText, { color: paceColor }]}>{paceLabel}</Text>
+    <Animated.View style={entrance}>
+      <MotionButton onPress={onPressDetails} accessibilityHint={hasSalary ? 'View insights' : 'Open profile'}
+        style={[s.card, { backgroundColor: p.bgSurface, borderColor: p.borderHairline }]}>
+        <View style={s.header}>
+          <Text style={[s.title, { color: p.textPrimary }]}>Daily spending</Text>
+          {configured && <Text style={[s.badge, { backgroundColor: soft, color }]}>{status}</Text>}
         </View>
-      </View>
-
-      <View style={styles.metricsRow}>
-        <View style={styles.metricBlock}>
-          <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
-            Daily average
-          </Text>
-          <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
-            {formatPaise(telemetry.dailyBurnRatePaise)}
-            <Text style={[styles.perDaySub, { color: palette.textSecondary }]}> / day</Text>
-          </Text>
+        <View style={s.row}>
+          <View style={s.metric}>
+            <Text style={[s.label, { color: p.textSecondary }]}>Avg / day</Text>
+            <Text style={[s.value, { color: p.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
+              {telemetry ? money(avgDisplay) : '—'}
+            </Text>
+          </View>
+          <View style={[s.rule, { backgroundColor: p.borderHairline }]} />
+          <View style={s.metric}>
+            <Text style={[s.label, { color: p.textSecondary }]}>Target / day</Text>
+            <Text style={[s.value, { color: configured ? p.incomePositive : p.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit>
+              {configured ? money(targetDisplay) : '—'}
+            </Text>
+          </View>
         </View>
-
-        <View style={[styles.dividerV, { backgroundColor: palette.borderHairline }]} />
-
-        <View style={styles.metricBlock}>
-          <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
-            Safe daily target
-          </Text>
-          <Text style={[styles.metricValue, { color: palette.brandPrimary }]}>
-            {formatPaise(telemetry.dailySafeTargetPaise)}
-            <Text style={[styles.perDaySub, { color: palette.textSecondary }]}> / day</Text>
-          </Text>
+        {configured && (
+          <View style={[s.track, { backgroundColor: p.bgSubtle }]}>
+            <Animated.View style={[s.fill, { backgroundColor: color }, fill]} />
+            {over && target > 0 && (
+              <View style={[s.mark, { left: `${100 * target / scale}%`, backgroundColor: p.textPrimary }]} />
+            )}
+          </View>
+        )}
+        <View style={s.row}>
+          <Text style={[s.caption, { color: hasSalary ? p.textSecondary : p.brandPrimary }]}>{detail}</Text>
+          <ChevronRight color={p.textSecondary} size={16} />
         </View>
-      </View>
-
-      <View style={styles.trackContainer}>
-        <View style={styles.trackHeader}>
-          <Text style={[styles.trackTextLeft, { color: palette.textSecondary }]}>
-            Day {telemetry.daysElapsed} • {telemetry.daysRemaining} days left
-          </Text>
-          <Text style={[styles.trackTextRight, { color: palette.textSecondary }]}>
-            {telemetry.cycleProgressPercent}% through cycle
-          </Text>
-        </View>
-
-        <View style={[styles.trackBar, { backgroundColor: palette.bgSubtle }]}>
-          <View
-            style={[
-              styles.trackFill,
-              { width: `${telemetry.cycleProgressPercent}%`, backgroundColor: paceColor },
-            ]}
-          />
-        </View>
-      </View>
-    </Pressable>
+      </MotionButton>
+    </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    gap: 14,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  pacePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  pacePillText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  metricBlock: {
-    flex: 1,
-    gap: 3,
-  },
-  dividerV: {
-    width: 1,
-    height: 34,
-    marginHorizontal: 14,
-  },
-  metricLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  metricValue: {
-    fontSize: 17,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  perDaySub: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  trackContainer: {
-    gap: 6,
-  },
-  trackHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  trackTextLeft: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  trackTextRight: {
-    fontSize: 12,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  trackBar: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  trackFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
+const s = StyleSheet.create({
+  card: { paddingHorizontal: 16, paddingVertical: 14, borderRadius: 22, borderWidth: 1, gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
+  title: { fontSize: 15, fontWeight: '600' },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, fontSize: 12, fontWeight: '600' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  metric: { flex: 1, minWidth: 0, gap: 3 },
+  rule: { width: 1, height: 36, marginHorizontal: 14 },
+  label: { fontSize: 12, fontWeight: '500' },
+  value: { fontSize: 23, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  track: { height: 5, borderRadius: 5 },
+  fill: { height: 5, borderRadius: 5 },
+  mark: { position: 'absolute', width: 2, top: -3, bottom: -3, borderRadius: 2 },
+  caption: { flex: 1, fontSize: 12, fontWeight: '500' },
 });
